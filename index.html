@@ -468,10 +468,10 @@ const fmtDur=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.f
 const fmtMin=m=>m>=60?`${Math.floor(m/60)} h ${m%60} min`:`${m} min`;
 
 /* ---------- motores de ruta ---------- */
-const CYC=/highway=cycleway|cycleway(:\w+)?=(track|lane|shared_lane|opposite_track|opposite_lane|separate)|bicycle=designated/;
+const CYC=/highway=cycleway|cycleway(:\w+)?=(track|lane|shared_lane|opposite_track|opposite_lane|opposite)|bicycle=designated/;
 /* Perfil propio "Máxima ciclovía": las ciclovías cuestan 1, las calles mucho más */
-const MAXCYC_TAGS='or highway=cycleway or bicycle=designated or cycleway=track|lane|shared_lane|opposite_track|opposite_lane|opposite|separate or cycleway:left=track|lane|shared_lane|opposite_track|opposite_lane|separate cycleway:right=track|lane|shared_lane|opposite_track|opposite_lane|separate';
-const MAXCYC_TAGS_SIMPLE='or highway=cycleway or bicycle=designated cycleway=track|lane|shared_lane|opposite_track|opposite_lane|opposite|separate';
+const MAXCYC_TAGS='or highway=cycleway or bicycle=designated or cycleway=track|lane|shared_lane|opposite_track|opposite_lane|opposite or cycleway:left=track|lane|shared_lane|opposite_track|opposite_lane cycleway:right=track|lane|shared_lane|opposite_track|opposite_lane';
+const MAXCYC_TAGS_SIMPLE='or highway=cycleway or bicycle=designated cycleway=track|lane|shared_lane|opposite_track|opposite_lane|opposite';
 const maxcycProfile=tags=>`---context:global
 assign validForBikes 1
 assign downhillcost 0
