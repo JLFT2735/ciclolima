@@ -18,7 +18,7 @@ Dueño: Jose Luis (JLFT2735). Usa **iPhone**. Vive en Av. Costanera, San Miguel;
 ## Servicios externos (todos gratis, sin clave)
 | Uso | Servicio |
 |---|---|
-| Mapa base claro/oscuro | Esri `Canvas/World_Light_Gray_Base` / `World_Dark_Gray_Base` (+ `_Reference`) |
+| Mapa base claro/oscuro | OpenStreetMap estándar `tile.openstreetmap.org` (respaldo `tile.openstreetmap.fr/osmfr`) con filtro CSS `.basemap` (gris / invertido en oscuro). **No usar Esri**: sus calles de Lima están desplazadas respecto a OSM y las ciclovías/rutas "flotan". CARTO ya exige API key. |
 | Capa de ciclovías | CyclOSM lite `https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm-lite/{z}/{x}/{y}.png` |
 | Buscar direcciones con número | ArcGIS `findAddressCandidates` (countryCode=PER, sesgo por ubicación) |
 | Buscar lugares/negocios | Photon `photon.komoot.io` |
@@ -38,7 +38,7 @@ Dueño: Jose Luis (JLFT2735). Usa **iPhone**. Vive en Av. Costanera, San Miguel;
 - Voz (speechSynthesis) en español: giros, inicio/fin de ciclovía, tramos peatonales, semáforos, cruces sin semáforo, rampas. Desbloqueo de audio en iOS con un WAV silencioso en bucle (para ignorar el modo silencio). "Modo música" desactiva ese audio para no pausar Apple Music.
 - Wake Lock: la pantalla no se bloquea mientras navega. Al volver a la app se reanuda.
 - Modo oscuro automático (`prefers-color-scheme`), diseño estilo Apple, hoja inferior arrastrable (3 alturas).
-- Modo scooter: % batería, Wh, costo (S/ 0.72/kWh) y tabla comparando Xiaomi 6 Lite, Xiaomi 6, Xiaomi 4 Pro 2ª gen, Segway Max G2, Max G3. Consumo real = Wh / (autonomía declarada × 0.7) + 0.37 Wh por metro de subida.
+- Modo scooter: % batería, Wh, costo (S/ 0.72/kWh) y tabla comparando Xiaomi 6 Lite, Xiaomi 6, Xiaomi 4 Pro 2ª gen, Segway Max G2, Max G3 y Grin Smax (alquiler: 36 V/15,3 Ah ≈551 Wh, 25–35 km declarados por Grin → `real:true`, sin el factor 0,7; S/ 219,90/mes, grinlatam.com/alquiler). Consumo real = Wh / (autonomía declarada × 0.7) + 0.37 Wh por metro de subida.
 - Aprendizaje (localStorage, en la app también en Preferences): `learn` velocidad real por tipo de tramo y espera media en semáforos por vehículo (ventana reciente ~50 km); `sigs` espera de cada semáforo por coordenada; `tod` factor real/calculado por franja horaria (punta mañana/día/punta tarde/noche, fin de semana aparte); `picks` tipo de ruta que eliges (suma al puntaje y etiqueta "Tu preferida"); `trips` (hasta 200, con `fLat/fLon/tLat/tLon`) → "Tu promedio en este trayecto" y destinos ⭐ frecuentes. `routeSecs(r, raw)` combina todo.
 - Voz: elige la mejor voz en español instalada (Premium > Mejorada > Básica, evita Eloquence), selector de locutor y velocidad, cola de frases, lee abreviaturas ("Av." → avenida, "Jr." → jirón…), aviso "vas bien" cada ~4 min sin indicaciones.
 - Copia de seguridad: exportar/importar JSON (`BACKUP_KEYS`); en la app, copia automática en Documentos tras cada viaje (Archivos → En mi iPhone → CicloLima).

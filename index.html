@@ -39,6 +39,8 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 #map{position:fixed;inset:0;z-index:1;background:var(--bg)}
 .leaflet-container{background:var(--bg);font:inherit}
+.basemap{filter:grayscale(1) brightness(1.04) contrast(.92)}
+@media(prefers-color-scheme:dark){.basemap{filter:invert(1) grayscale(1) brightness(.78) contrast(1.15)}.cyclanes{filter:brightness(1.8) saturate(1.2)}}
 .leaflet-control-attribution{font-size:10px!important;background:transparent!important;color:var(--ink3)!important}
 .leaflet-control-attribution a{color:var(--ink3)!important}
 .glass{background:var(--card);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow)}
@@ -255,7 +257,7 @@ button{cursor:pointer}
   <h2>Comparar scooters</h2>
   <p class="muted" id="cmpNote"></p>
   <div class="group" style="overflow-x:auto"><table class="cmp" id="cmpTable"></table></div>
-  <p class="muted">Consumo real estimado: los fabricantes miden la autonomía a 16 km/h con 75 kg en plano; en ciudad se logra cerca del 70%. Se suma la energía de las subidas. Luz a S/ 0,72 por kWh (tarifa residencial Luz del Sur / Pluz 2026).</p>
+  <p class="muted">Consumo real estimado: los fabricantes miden la autonomía a 16 km/h con 75 kg en plano; en ciudad se logra cerca del 70%. Se suma la energía de las subidas. Luz a S/ 0,72 por kWh (tarifa residencial Luz del Sur / Pluz 2026). Grin Smax: batería 36 V / 15,3 Ah (≈551 Wh) y autonomía de 25–35 km declarada por Grin; se usa 30 km y el precio es su alquiler mensual.</p>
   <button class="go" id="cmpOk" style="background:var(--blue)">Listo</button>
 </div></div>
 <div class="modal" id="sumSheet"><div class="box">
@@ -300,16 +302,17 @@ let from=null,to=null,routes=[],sel=0,route=null,muted=false,navOn=false,me=null
 
 /* ---------- mapa: base gris claro/oscuro según el iPhone ---------- */
 const map=L.map('map',{zoomControl:false,zoomSnap:.25,attributionControl:true}).setView(LIMA,13);
-const esri=n=>L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${n}/MapServer/tile/{z}/{y}/{x}`,{maxNativeZoom:16,maxZoom:20,attribution:'Esri · © OpenStreetMap'});
-const BASE={light:[esri('World_Light_Gray_Base'),esri('World_Light_Gray_Reference')],dark:[esri('World_Dark_Gray_Base'),esri('World_Dark_Gray_Reference')]};
-const cycLayer=L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm-lite/{z}/{x}/{y}.png',{maxZoom:20,opacity:.5,attribution:'CyclOSM'});
+// Mapa base de OpenStreetMap: mismos datos que las ciclovías y las rutas, así calzan exacto
+// (el de Esri tenía las calles de Lima desplazadas). El gris claro/oscuro sale de un filtro CSS (.basemap).
+const OSM_URLS=['https://tile.openstreetmap.org/{z}/{x}/{y}.png','https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png'];
+const baseLayer=L.tileLayer(OSM_URLS[0],{maxNativeZoom:19,maxZoom:20,className:'basemap',attribution:'© OpenStreetMap'}).addTo(map);
+let tileErr=0;baseLayer.on('tileerror',()=>{if(++tileErr===8)baseLayer.setUrl(OSM_URLS[1])});   // servidor de respaldo
+const cycLayer=L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm-lite/{z}/{x}/{y}.png',{maxZoom:20,opacity:.5,className:'cyclanes',attribution:'CyclOSM'});
 const mq=matchMedia('(prefers-color-scheme: dark)');
 let baseNow=null;
 function applyTheme(){
-  const k=mq.matches?'dark':'light';if(baseNow===k)return;
-  Object.values(BASE).flat().forEach(l=>map.removeLayer(l));
-  BASE[k].forEach(l=>l.addTo(map));baseNow=k;
-  cycLayer.setOpacity(k==='dark'?.6:.45);
+  const k=mq.matches?'dark':'light';if(baseNow===k)return;baseNow=k;
+  cycLayer.setOpacity(k==='dark'?.85:.55);
   if(showCyc){map.removeLayer(cycLayer);cycLayer.addTo(map)}
 }
 applyTheme();
@@ -636,14 +639,16 @@ const SCOOTERS=[
   {id:'x6',name:'Xiaomi 6',wh:360,km:45,vmax:25,price:1699},
   {id:'x4pro2',name:'Xiaomi 4 Pro (2ª gen)',wh:468,km:60,vmax:25,price:null},
   {id:'g2',name:'Segway Ninebot Max G2',wh:551,km:70,vmax:25,price:3499},
-  {id:'g3',name:'Segway Ninebot Max G3',wh:597,km:65,vmax:25,price:4129}
+  {id:'g3',name:'Segway Ninebot Max G3',wh:597,km:65,vmax:25,price:4129},
+  // Grin Smax: 36 V × 15,3 Ah; Grin ya declara autonomía real (25–35 km), por eso real:true (no se aplica el 70%)
+  {id:'grin',name:'Grin Smax (alquiler)',wh:551,km:30,real:true,vmax:25,price:null,rent:219.9}
 ];
 const KWH_PRICE=0.72, CITY=0.7, CLIMB_WH_PER_M=0.37, SCOOT_KMH=18;
 const scoNow=()=>SCOOTERS.find(x=>x.id===scoId)||SCOOTERS[3];
 function energy(r,sc){
-  const whkm=sc.wh/(sc.km*CITY);
+  const realKm=sc.real?sc.km:sc.km*CITY,whkm=sc.wh/realKm;
   const wh=r.len/1000*whkm+(r.ascend||0)*CLIMB_WH_PER_M;
-  return{wh,pct:wh/sc.wh*100,cost:wh/1000*KWH_PRICE,whkm,realKm:sc.km*CITY,trips:Math.floor(sc.wh/wh)};
+  return{wh,pct:wh/sc.wh*100,cost:wh/1000*KWH_PRICE,whkm,realKm,trips:Math.floor(sc.wh/wh)};
 }
 const soles=v=>'S/ '+v.toFixed(2).replace('.',',');
 function renderVehicle(){
@@ -1008,7 +1013,7 @@ function openCompare(){
   $('cmpNote').textContent=`Ruta: ${fmt(r.len)}${r.ascend?' y '+Math.round(r.ascend)+' m de subida':''}. Mes = 22 días de ida y vuelta.`;
   const rows=SCOOTERS.map(sc=>{const e=energy(r,sc);return{sc,e,month:e.cost*2*22}}).sort((a,b)=>a.e.whkm-b.e.whkm);
   $('cmpTable').innerHTML='<tr><th>Modelo</th><th>Batería</th><th>Consumo</th><th>Usa por viaje</th><th>Ida y vuelta por carga</th><th>Autonomía real</th><th>Costo viaje</th><th>Costo mes</th><th>Precio</th></tr>'+
-    rows.map(({sc,e,month})=>`<tr class="${sc.id===scoId?'me':''}"><td>${esc(sc.name)}</td><td>${sc.wh} Wh</td><td>${e.whkm.toFixed(1).replace('.',',')} Wh/km</td><td>${e.pct.toFixed(0)}%</td><td>${Math.floor(e.trips/2)}</td><td>~${Math.round(e.realKm)} km</td><td>${soles(e.cost)}</td><td>${soles(month)}</td><td>${sc.price?'S/ '+sc.price.toLocaleString('es-PE'):'—'}</td></tr>`).join('');
+    rows.map(({sc,e,month})=>`<tr class="${sc.id===scoId?'me':''}"><td>${esc(sc.name)}</td><td>${sc.wh} Wh</td><td>${e.whkm.toFixed(1).replace('.',',')} Wh/km</td><td>${e.pct.toFixed(0)}%</td><td>${Math.floor(e.trips/2)}</td><td>~${Math.round(e.realKm)} km</td><td>${soles(e.cost)}</td><td>${soles(month)}</td><td>${sc.price?'S/ '+sc.price.toLocaleString('es-PE'):sc.rent?soles(sc.rent)+'/mes':'—'}</td></tr>`).join('');
   $('cmpSheet').style.display='flex';
 }
 $('cmpOk').onclick=()=>$('cmpSheet').style.display='none';
