@@ -44,7 +44,8 @@ Dueño: Jose Luis (JLFT2735). Usa **iPhone**. Vive en Av. Costanera, San Miguel;
 - Copia de seguridad: exportar/importar JSON (`BACKUP_KEYS`); en la app, copia automática en Documentos tras cada viaje (Archivos → En mi iPhone → CicloLima).
 
 ## App iPhone (nativa)
-- Compila GitHub Actions (`macos-latest`) un `.ipa` sin firmar → Releases, tag `app`. El usuario instala con Sideloadly + Apple ID gratis (caduca cada 7 días; reinstalar encima conserva los datos).
+- Primera instalación: 2026-12-02 con Sideloadly; Sideloadly le agrega el team ID → bundle real `pe.ciclolima.app.J8FK4K32PH` (siempre igual con el mismo Apple ID, así se conservan los datos). En la PC del usuario hubo que instalar aparte `Apple.AppleMobileDeviceSupport` (winget) para que Sideloadly viera el iPhone.
+- Compila GitHub Actions (`macos-latest`, Node 24 — Capacitor 9 lo exige) un `.ipa` sin firmar → Releases, tag `app`. Si falla, el error sale como anotación pública del job (se lee con la API sin token: `check-runs/{job}/annotations`). El usuario instala con Sideloadly + Apple ID gratis (caduca cada 7 días; reinstalar encima conserva los datos).
 - GPS: `@capacitor-community/background-geolocation`. `setGeo('idle')` sin segundo plano; `setGeo('nav')` con `backgroundMessage` (sigue con pantalla bloqueada, `pausesLocationUpdatesAutomatically=false`).
 - Voz: plugin propio `Voz` (`native/ciclolima-voz`, `speak/stop/voices`). AVAudioSession `.playback` + `.voicePrompt` + `duckOthers`: baja la música y la devuelve. NO usar `@capacitor-community/text-to-speech`: su versión 8 ignora `category` y no configura la sesión de audio.
 - Datos: `store.set` escribe en localStorage y en `Preferences`; al arrancar `restoreNative()` copia Preferences → localStorage antes de `boot()`.
