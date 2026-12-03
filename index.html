@@ -128,6 +128,12 @@ button{cursor:pointer}
 .nd.dg{background:#ff3b30;font-size:10px}.sv{color:var(--blue);font-weight:600;font-size:14px;text-decoration:none}
 .walk{background:#af52de}
 .nd.signal{background:radial-gradient(circle,#ff3b30 0 3px,#1c1c1e 3.5px)}.nd.unc{background:#ff9500;color:#1c1300}
+.cmp{width:100%;border-collapse:collapse;font-size:14px}
+.cmp th,.cmp td{padding:9px 10px;text-align:right;white-space:nowrap;border-bottom:.5px solid var(--sep)}
+.cmp th:first-child,.cmp td:first-child{text-align:left;white-space:normal}
+.cmp th{font-size:12px;color:var(--ink2);font-weight:500}
+.cmp tr.me td{background:var(--fill);font-weight:600}
+.lnk{border:0;background:none;color:var(--blue);font-weight:600;font-size:15px;padding:0 4px 12px}
 .pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .leaflet-popup-content-wrapper{border-radius:14px;background:var(--solid);color:var(--ink);box-shadow:var(--shadow)}
 .leaflet-popup-tip{background:var(--solid)}
@@ -213,6 +219,9 @@ button{cursor:pointer}
     <button class="li" id="bTestVoice"><span>Probar voz</span><span id="voiceMsg">🔊</span></button>
     <button class="li" id="bMusicMode"><span>Escuchar música mientras navego</span><span id="musicState">No</span></button>
     <a class="li" id="bMusicOpen" href="music://" style="text-decoration:none;color:inherit"><span>Abrir Apple Music</span><span>♪</span></a>
+    <div class="li" style="display:block"><span>Vehículo</span></div>
+    <div class="chips" id="veh"></div>
+    <div id="scoPick" hidden><div class="li" style="display:block"><span>Modelo de scooter</span></div><div class="chips" id="sco"></div></div>
     <div class="li" style="display:block"><span>Velocidad para calcular tiempos</span></div>
     <div class="chips" id="spd"></div>
     <button class="li" id="setHome"><span>Guardar destino como Casa</span><span>🏠</span></button>
@@ -223,6 +232,13 @@ button{cursor:pointer}
  </div>
 </section>
 
+<div class="modal" id="cmpSheet"><div class="box" style="max-height:88vh;overflow:auto">
+  <h2>Comparar scooters</h2>
+  <p class="muted" id="cmpNote"></p>
+  <div class="group" style="overflow-x:auto"><table class="cmp" id="cmpTable"></table></div>
+  <p class="muted">Consumo real estimado: los fabricantes miden la autonomía a 16 km/h con 75 kg en plano; en ciudad se logra cerca del 70%. Se suma la energía de las subidas. Luz a S/ 0,72 por kWh (tarifa residencial Luz del Sur / Pluz 2026).</p>
+  <button class="go" id="cmpOk" style="background:var(--blue)">Listo</button>
+</div></div>
 <div class="modal" id="sumSheet"><div class="box">
   <h2 id="sumTitle">Llegaste</h2>
   <div class="stats">
@@ -250,6 +266,7 @@ const BBOX={w:-77.25,s:-12.45,e:-76.65,n:-11.70};
 const DEFAULTS={home:{name:'Casa · Av. Costanera, San Miguel',lat:-12.0900,lon:-77.0860},work:{name:'Huawei · Torre Begonias 415',lat:-12.0921,lon:-77.0243}};
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let favs=store.get('favs',DEFAULTS),trips=store.get('trips',[]),speedSel=store.get('speedSel','auto'),showCyc=store.get('showCyc',true);
+let vehicle=store.get('vehicle','bike'),scoId=store.get('scoId','g2');
 let from=null,to=null,routes=[],sel=0,route=null,muted=false,navOn=false,me=null,follow=true,wakeLock=null,lastRecalc=0,offCount=0,announced={},trip=null,timerId=null,activeInput='to';
 
 /* ---------- mapa: base gris claro/oscuro según el iPhone ---------- */
@@ -472,8 +489,8 @@ function arrowSvg(ang,color='#fff'){
 
 /* ---------- velocidad y tiempo ---------- */
 function learnedSpeed(){const t=trips.filter(x=>x.dist>1000&&x.time>180).slice(0,10);if(t.length<2)return null;return t.reduce((s,x)=>s+x.dist,0)/t.reduce((s,x)=>s+x.time,0)*3.6}
-const speedKmh=()=>speedSel!=='auto'?+speedSel:(learnedSpeed()||15);
-const estMin=r=>Math.max(1,Math.round((r.len/1000/speedKmh())*60+(r.ascend||0)/15));
+const speedKmh=()=>vehicle==='scooter'?SCOOT_KMH:(speedSel!=='auto'?+speedSel:(learnedSpeed()||15));
+const estMin=r=>Math.max(1,Math.round((r.len/1000/speedKmh())*60+(vehicle==='scooter'?0:(r.ascend||0)/15)));
 const fmtDur=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`:`${m}:${String(ss).padStart(2,'0')}`};
 const fmtMin=m=>m>=60?`${Math.floor(m/60)} h ${m%60} min`:`${m} min`;
 const fmt=m=>m>=1000?(m/1000).toFixed(1).replace('.',',')+' km':(m>=100?Math.round(m/10)*10:Math.max(5,Math.round(m/5)*5))+' m';
@@ -522,6 +539,31 @@ function getMaxcyc(){
 }
 getMaxcyc().catch(()=>{});
 const LABEL={safety:'Más segura',trekking:'Equilibrada',max:'Máxima ciclovía'};
+/* Scooters: batería (Wh) y autonomía declarada por el fabricante (km); precio referencial en Lima */
+const SCOOTERS=[
+  {id:'x6lite',name:'Xiaomi 6 Lite',wh:216,km:25,vmax:25,price:1399},
+  {id:'x6',name:'Xiaomi 6',wh:360,km:45,vmax:25,price:1699},
+  {id:'x4pro2',name:'Xiaomi 4 Pro (2ª gen)',wh:468,km:60,vmax:25,price:null},
+  {id:'g2',name:'Segway Ninebot Max G2',wh:551,km:70,vmax:25,price:3499},
+  {id:'g3',name:'Segway Ninebot Max G3',wh:597,km:65,vmax:25,price:4129}
+];
+const KWH_PRICE=0.72, CITY=0.7, CLIMB_WH_PER_M=0.37, SCOOT_KMH=18;
+const scoNow=()=>SCOOTERS.find(x=>x.id===scoId)||SCOOTERS[3];
+function energy(r,sc){
+  const whkm=sc.wh/(sc.km*CITY);
+  const wh=r.len/1000*whkm+(r.ascend||0)*CLIMB_WH_PER_M;
+  return{wh,pct:wh/sc.wh*100,cost:wh/1000*KWH_PRICE,whkm,realKm:sc.km*CITY,trips:Math.floor(sc.wh/wh)};
+}
+const soles=v=>'S/ '+v.toFixed(2).replace('.',',');
+function renderVehicle(){
+  $('veh').innerHTML=[['bike','🚲 Bicicleta'],['scooter','🛴 Scooter eléctrico']].map(([v,l])=>`<button class="chip${vehicle===v?' on':''}" data-veh="${v}">${l}</button>`).join('');
+  $('scoPick').hidden=vehicle!=='scooter';
+  $('sco').innerHTML=SCOOTERS.map(x=>`<button class="chip${scoId===x.id?' on':''}" data-sco="${x.id}">${esc(x.name)}</button>`).join('');
+}
+renderVehicle();
+$('veh').onclick=e=>{const v=e.target.dataset.veh;if(!v)return;vehicle=v;store.set('vehicle',v);renderVehicle();if(routes.length)renderRoutes()};
+$('sco').onclick=e=>{const v=e.target.dataset.sco;if(!v)return;scoId=v;store.set('scoId',v);renderVehicle();if(routes.length)renderRoutes()};
+
 function buildRuns(pts,c,ends){
   let runs=[],m=0;
   for(let i=1;i<pts.length;i++){
@@ -627,10 +669,12 @@ function renderRoutes(){
       <div class="rtop"><span class="rt">${fmtMin(r.min)}</span><span class="rd">${fmt(r.len)} · llegas ${clock(now+r.min*60000)}</span></div>
       <div class="rsub">${tags}<span>${esc(r.label)}</span></div>
       ${pct==null?'<div class="rsub">Indica nombres de calles · sin datos de ciclovía</div>':`${strip(r)}<div class="rsub"><span><i class="sw cy"></i>${fmt(r.len*r.cyc)} ciclovía · ${pct}%</span><span><i class="sw st"></i>${fmt(r.len*(1-r.cyc))} pista</span>${r.ascend?`<span>↗ ${Math.round(r.ascend)} m</span>`:''}</div>`}
+      ${vehicle==='scooter'?(()=>{const e=energy(r,scoNow());return `<div class="rsub"><span>🔋 ${e.pct.toFixed(0)}% de batería</span><span>${Math.round(e.wh)} Wh</span><span>${soles(e.cost)}</span><span>${e.trips>=2?Math.floor(e.trips/2)+' idas y vueltas por carga':'⚠ no alcanza ida y vuelta'}</span></div>`})():''}
       ${r.walkM>15||r.dangerM>0?`<div class="rsub">${r.walkM>15?`<span><i class="sw walk"></i>${fmt(r.walkM)} a pie (bájate)</span>`:''}${r.dangerM>0?'<span style="color:var(--red);font-weight:600">⚠ Pasa por rampa o vía rápida</span>':''}</div>`:''}
       ${r.nodes?`<div class="rsub"><span>🚦 ${r.nodes.filter(x=>x.kind==='signal').length} semáforos</span><span>⚠ ${r.nodes.filter(x=>x.kind==='unc').length} cruces sin semáforo</span>${r.stepsM>0?'<span style="color:var(--red);font-weight:600">Tiene gradas</span>':'<span style="color:var(--green)">Sin gradas</span>'}${r.bridgeM>0?'<span>Puente peatonal</span>':''}</div>`:'<div class="rsub">Puede incluir puentes peatonales con gradas</div>'}
-    </button>`}).join('')+'</div><button class="go" id="bGo">Ir</button>';
+    </button>`}).join('')+'</div>'+(vehicle==='scooter'?'<button class="lnk" id="bCmp">Comparar scooters en esta ruta ›</button>':'')+'<button class="go" id="bGo">Ir</button>';
   $('bGo').onclick=startNav;
+  if($('bCmp'))$('bCmp').onclick=openCompare;
 }
 $('routes').addEventListener('click',e=>{const c=e.target.closest('[data-r]');if(!c)return;sel=+c.dataset.r;renderRoutes();drawRoutes(false)});
 const C_GREEN='#34c759',C_ORANGE='#ff9500',C_PURPLE='#af52de';
@@ -784,6 +828,15 @@ function finishNav(arrived){
   if(route){doneLine.setLatLngs([]);drawRoutes(true)}
 }
 $('sumOk').onclick=()=>$('sumSheet').style.display='none';
+function openCompare(){
+  const r=routes[sel];if(!r)return;
+  $('cmpNote').textContent=`Ruta: ${fmt(r.len)}${r.ascend?' y '+Math.round(r.ascend)+' m de subida':''}. Mes = 22 días de ida y vuelta.`;
+  const rows=SCOOTERS.map(sc=>{const e=energy(r,sc);return{sc,e,month:e.cost*2*22}}).sort((a,b)=>a.e.whkm-b.e.whkm);
+  $('cmpTable').innerHTML='<tr><th>Modelo</th><th>Batería</th><th>Consumo</th><th>Usa por viaje</th><th>Ida y vuelta por carga</th><th>Autonomía real</th><th>Costo viaje</th><th>Costo mes</th><th>Precio</th></tr>'+
+    rows.map(({sc,e,month})=>`<tr class="${sc.id===scoId?'me':''}"><td>${esc(sc.name)}</td><td>${sc.wh} Wh</td><td>${e.whkm.toFixed(1).replace('.',',')} Wh/km</td><td>${e.pct.toFixed(0)}%</td><td>${Math.floor(e.trips/2)}</td><td>~${Math.round(e.realKm)} km</td><td>${soles(e.cost)}</td><td>${soles(month)}</td><td>${sc.price?'S/ '+sc.price.toLocaleString('es-PE'):'—'}</td></tr>`).join('');
+  $('cmpSheet').style.display='flex';
+}
+$('cmpOk').onclick=()=>$('cmpSheet').style.display='none';
 async function reroute(){
   const now=Date.now();if(now-lastRecalc<12000||!me||!to)return;lastRecalc=now;
   say('Recalculando',{urgent:true});
