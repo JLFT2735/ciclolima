@@ -1,0 +1,19 @@
+{
+  "name": "ciclolima",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CicloLima: navegación en bici por las ciclovías de Lima (web + app iPhone con Capacitor)",
+  "scripts": {
+    "www": "node scripts/build-www.mjs"
+  },
+  "dependencies": {
+    "@capacitor-community/background-geolocation": "1.3.2",
+    "@capacitor/cli": "9.0.0",
+    "@capacitor/core": "9.0.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/ios": "9.0.0",
+    "@capacitor/preferences": "9.0.2",
+    "@capacitor/share": "9.0.2",
+    "ciclolima-voz": "file:native/ciclolima-voz"
+  }
+}

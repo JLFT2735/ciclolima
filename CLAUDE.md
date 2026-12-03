@@ -9,9 +9,11 @@ Dueño: Jose Luis (JLFT2735). Usa **iPhone**. Vive en Av. Costanera, San Miguel;
 - Responder y escribir la interfaz **en español**. El usuario prefiere pasos simples y que se pruebe todo antes de entregar.
 
 ## Archivos
-- `index.html` — toda la app (HTML + CSS + JS en un solo archivo, ~1000 líneas). Sin build.
+- `index.html` — toda la app (HTML + CSS + JS en un solo archivo, ~1150 líneas). Sin build. Es la misma para la web y la app iPhone (detecta `NATIVE`).
 - `manifest.json`, `icon-192.png`, `icon-512.png` — PWA.
 - Librería: Leaflet 1.9.4 desde cdnjs. Nada más.
+- App iPhone (Capacitor 9, SPM): `package.json`, `capacitor.config.json` (appId **`pe.ciclolima.app`** — NO cambiar, ni `server.iosScheme/hostname`: si cambian se pierden los datos guardados al reinstalar), `scripts/build-www.mjs` (copia a `www/` e inyecta `capacitor.js`), `scripts/ios-setup.sh` (Info.plist: permisos, `UIBackgroundModes` location+audio, ícono), `.github/workflows/ios.yml`, `native/ciclolima-voz/` (plugin Swift propio), `INSTALAR-IPHONE.md` (guía para el usuario).
+- `ios/`, `www/`, `node_modules/` NO se suben: el proyecto iOS se genera en cada compilación con `npx cap add ios`.
 
 ## Servicios externos (todos gratis, sin clave)
 | Uso | Servicio |
@@ -37,22 +39,26 @@ Dueño: Jose Luis (JLFT2735). Usa **iPhone**. Vive en Av. Costanera, San Miguel;
 - Wake Lock: la pantalla no se bloquea mientras navega. Al volver a la app se reanuda.
 - Modo oscuro automático (`prefers-color-scheme`), diseño estilo Apple, hoja inferior arrastrable (3 alturas).
 - Modo scooter: % batería, Wh, costo (S/ 0.72/kWh) y tabla comparando Xiaomi 6 Lite, Xiaomi 6, Xiaomi 4 Pro 2ª gen, Segway Max G2, Max G3. Consumo real = Wh / (autonomía declarada × 0.7) + 0.37 Wh por metro de subida.
-- Aprendizaje (localStorage `learn`): velocidad real por tipo de tramo (ciclovía / pista / a pie) y espera en semáforos, separado por vehículo. `routeSecs()` usa eso para estimar tiempos. Historial de viajes en `trips`.
+- Aprendizaje (localStorage, en la app también en Preferences): `learn` velocidad real por tipo de tramo y espera media en semáforos por vehículo (ventana reciente ~50 km); `sigs` espera de cada semáforo por coordenada; `tod` factor real/calculado por franja horaria (punta mañana/día/punta tarde/noche, fin de semana aparte); `picks` tipo de ruta que eliges (suma al puntaje y etiqueta "Tu preferida"); `trips` (hasta 200, con `fLat/fLon/tLat/tLon`) → "Tu promedio en este trayecto" y destinos ⭐ frecuentes. `routeSecs(r, raw)` combina todo.
+- Voz: elige la mejor voz en español instalada (Premium > Mejorada > Básica, evita Eloquence), selector de locutor y velocidad, cola de frases, lee abreviaturas ("Av." → avenida, "Jr." → jirón…), aviso "vas bien" cada ~4 min sin indicaciones.
+- Copia de seguridad: exportar/importar JSON (`BACKUP_KEYS`); en la app, copia automática en Documentos tras cada viaje (Archivos → En mi iPhone → CicloLima).
+
+## App iPhone (nativa)
+- Compila GitHub Actions (`macos-latest`) un `.ipa` sin firmar → Releases, tag `app`. El usuario instala con Sideloadly + Apple ID gratis (caduca cada 7 días; reinstalar encima conserva los datos).
+- GPS: `@capacitor-community/background-geolocation`. `setGeo('idle')` sin segundo plano; `setGeo('nav')` con `backgroundMessage` (sigue con pantalla bloqueada, `pausesLocationUpdatesAutomatically=false`).
+- Voz: plugin propio `Voz` (`native/ciclolima-voz`, `speak/stop/voices`). AVAudioSession `.playback` + `.voicePrompt` + `duckOthers`: baja la música y la devuelve. NO usar `@capacitor-community/text-to-speech`: su versión 8 ignora `category` y no configura la sesión de audio.
+- Datos: `store.set` escribe en localStorage y en `Preferences`; al arrancar `restoreNative()` copia Preferences → localStorage antes de `boot()`.
+- Plugins se llaman con `Capacitor.registerPlugin('Nombre')` (no hay bundler).
 
 ## Limitaciones conocidas
-- **iOS pausa la web app** en segundo plano o con pantalla bloqueada: no sigue el GPS ni habla. Para eso hace falta app nativa.
+- **La versión web** se pausa en segundo plano o con pantalla bloqueada (iOS). La app nativa no.
+- App nativa con Apple ID gratis: caduca a los 7 días, máx. 3 apps, requiere Modo desarrollador. Requiere iOS 16+.
 - Google Maps no tiene modo bici en Perú; no se puede usar su ruteo.
 - Los datos (ciclovías, cruces, gradas) dependen de OpenStreetMap; pueden faltar cosas.
 
-## Próximo paso pendiente (lo que el usuario pidió)
-Que funcione **con la pantalla bloqueada / en segundo plano, gratis**. Plan propuesto:
-1. Envolver la app con **Capacitor** (iOS), reutilizando `index.html`.
-2. Plugins: `@capacitor-community/background-geolocation` (GPS en segundo plano) y `@capacitor-community/text-to-speech` (voz nativa). Activar Background Modes: Location updates + Audio en `Info.plist`.
-3. Compilar en **GitHub Actions (macOS runner, gratis en repo público)** un `.ipa` sin firmar (`CODE_SIGNING_ALLOWED=NO`).
-4. Instalar desde **Windows con Sideloadly** usando Apple ID gratis. Límite: caduca cada 7 días (reinstalar), máx. 3 apps, activar Modo desarrollador en el iPhone.
-Pendiente confirmar con el usuario: que tiene PC con Windows y que acepta reinstalar semanalmente.
-
 ## Cómo probar
 - Sintaxis: extraer el `<script>` final y `node --check`.
-- Se probó con Playwright + Chrome headless simulando GPS (`context.set_geolocation`) y respuestas falsas de BRouter/OSRM/Photon/ArcGIS.
-- Publicar = commit + push a `main`; GitHub Pages tarda 1–2 min.
+- Playwright + Chromium: modo web con `context.setGeolocation`; modo app sirviendo `www/index.html` con un `window.Capacitor` falso (`isNativePlatform:()=>true`, `registerPlugin` devuelve mocks de Preferences/BackgroundGeolocation/Voz/Filesystem/Share) y `page.clock` para simular un viaje completo. Respuestas falsas de BRouter/OSRM/Photon/ArcGIS.
+- `npx cap add ios` funciona en Windows para revisar el `Package.swift` y `packageClassList` generados (borrar `ios/` después). La compilación real solo en GitHub Actions.
+- Publicar = commit + push a `main`; GitHub Pages tarda 1–2 min; la app iPhone ~10–15 min (pestaña Actions → "App iPhone").
+- PC del usuario: Windows 11, Git y Node instalados con winget (2026-12). Repo en `C:\Users\Jose Luis\ciclolima`.

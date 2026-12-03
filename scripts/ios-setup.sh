@@ -1,0 +1,26 @@
+#!/bin/bash
+# Ajusta el proyecto iOS que genera "npx cap add ios": permisos, segundo plano, nombre e ícono.
+set -euo pipefail
+P=ios/App/App/Info.plist
+
+plutil -replace CFBundleDisplayName -string "CicloLima" "$P"
+plutil -replace CFBundleDevelopmentRegion -string "es" "$P"
+plutil -replace NSLocationWhenInUseUsageDescription -string "CicloLima usa tu ubicación para guiarte por las ciclovías." "$P"
+plutil -replace NSLocationAlwaysAndWhenInUseUsageDescription -string "Para seguir guiándote con voz cuando bloqueas la pantalla o usas otra app, CicloLima necesita tu ubicación también en segundo plano." "$P"
+plutil -replace NSLocationAlwaysUsageDescription -string "Para seguir guiándote con voz cuando bloqueas la pantalla o usas otra app, CicloLima necesita tu ubicación también en segundo plano." "$P"
+# GPS y voz con la pantalla bloqueada
+plutil -replace UIBackgroundModes -json '["location","audio"]' "$P"
+# la copia de seguridad automática se ve en Archivos → En mi iPhone → CicloLima
+plutil -replace UIFileSharingEnabled -bool YES "$P"
+plutil -replace LSSupportsOpeningDocumentsInPlace -bool YES "$P"
+plutil -replace UISupportedInterfaceOrientations -json '["UIInterfaceOrientationPortrait"]' "$P"
+plutil -remove UIRequiredDeviceCapabilities "$P" || true
+plutil -lint "$P"
+
+# ícono (1024 px) y pantalla de inicio: el ícono centrado sobre gris claro
+A=ios/App/App/Assets.xcassets
+sips -s format png -z 1024 1024 icon-512.png --out "$A/AppIcon.appiconset/AppIcon-512@2x.png" >/dev/null
+sips -s format png -p 2732 2732 --padColor F2F2F7 icon-512.png --out splash.png >/dev/null
+for f in "$A"/Splash.imageset/*.png; do cp splash.png "$f"; done
+rm splash.png
+echo "Proyecto iOS ajustado"

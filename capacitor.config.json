@@ -1,0 +1,13 @@
+{
+  "appId": "pe.ciclolima.app",
+  "appName": "CicloLima",
+  "webDir": "www",
+  "server": {
+    "iosScheme": "capacitor",
+    "hostname": "localhost"
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#f2f2f7"
+  }
+}

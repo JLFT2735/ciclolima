@@ -1,0 +1,11 @@
+{
+  "name": "ciclolima-voz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Voz de navegación nativa de CicloLima (baja la música mientras habla)",
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  }
+}
