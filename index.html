@@ -177,6 +177,7 @@ button{cursor:pointer}
 <button id="bRecenter" class="glass">Recentrar</button>
 <div id="nbot" class="glass">
   <div class="eta"><div id="nEta">—</div><div id="nSub">—</div></div>
+  <a class="icon-btn" id="bMusicNav" href="music://" aria-label="Abrir Apple Music" style="text-decoration:none">♪</a>
   <button class="icon-btn" id="bMute" aria-label="Silenciar voz">🔊</button>
   <button id="bEnd">Finalizar</button>
 </div>
@@ -206,6 +207,8 @@ button{cursor:pointer}
   <p class="label">Ajustes</p>
   <div class="group list">
     <button class="li" id="bTestVoice"><span>Probar voz</span><span id="voiceMsg">🔊</span></button>
+    <button class="li" id="bMusicMode"><span>Escuchar música mientras navego</span><span id="musicState">No</span></button>
+    <a class="li" id="bMusicOpen" href="music://" style="text-decoration:none;color:inherit"><span>Abrir Apple Music</span><span>♪</span></a>
     <div class="li" style="display:block"><span>Velocidad para calcular tiempos</span></div>
     <div class="chips" id="spd"></div>
     <button class="li" id="setHome"><span>Guardar destino como Casa</span><span>🏠</span></button>
@@ -611,7 +614,12 @@ function drawRoutes(fit){
 let esVoice=null;
 function pickVoice(){const v=speechSynthesis.getVoices();esVoice=v.find(x=>/es[-_](PE|419|MX|US|CO)/i.test(x.lang))||v.find(x=>/^es/i.test(x.lang))||null}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
-let keepAudio=null,audioUnlocked=false;
+let keepAudio=null,audioUnlocked=false,musicMode=store.get('musicMode',false);
+function renderMusic(){$('musicState').textContent=musicMode?'Sí':'No';$('musicState').style.color=musicMode?'var(--green)':''}
+renderMusic();
+$('bMusicMode').onclick=()=>{musicMode=!musicMode;store.set('musicMode',musicMode);renderMusic();
+  if(musicMode){stopKeepAudio();toast('Listo: la app no pausará tu música',3000)}else toast('La voz tendrá prioridad sobre la música',3000)};
+$('bMusicNav').addEventListener('click',()=>toast('Pon tu música y vuelve a CicloLima para seguir la ruta',4000));
 function silentWavUrl(){
   const sr=8000,n=sr*2,b=new ArrayBuffer(44+n*2),v=new DataView(b);
   const w=(o,str)=>{for(let i=0;i<str.length;i++)v.setUint8(o+i,str.charCodeAt(i))};
@@ -620,7 +628,7 @@ function silentWavUrl(){
   return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
 }
 function unlockAudio(){
-  try{if(!keepAudio){keepAudio=new Audio(silentWavUrl());keepAudio.loop=true;keepAudio.setAttribute('playsinline','')}const p=keepAudio.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}
+  if(!musicMode)try{if(!keepAudio){keepAudio=new Audio(silentWavUrl());keepAudio.loop=true;keepAudio.setAttribute('playsinline','')}const p=keepAudio.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}
   if('speechSynthesis' in window&&!audioUnlocked){try{const u=new SpeechSynthesisUtterance(' ');u.volume=.01;u.lang='es-ES';speechSynthesis.speak(u);audioUnlocked=true}catch(e){}}
 }
 const stopKeepAudio=()=>{try{keepAudio&&keepAudio.pause()}catch(e){}};
