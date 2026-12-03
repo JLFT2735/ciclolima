@@ -124,6 +124,8 @@ button{cursor:pointer}
 .me .d{position:absolute;inset:0;border-radius:50%;background:#007aff;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.35)}
 .me .ar{display:none;position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px}
 .me.nav .d,.me.nav .halo{display:none}.me.nav .ar{display:block}
+.nd{width:18px;height:18px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);display:grid;place-items:center;font:700 11px system-ui;color:#fff}
+.nd.signal{background:radial-gradient(circle,#ff3b30 0 3px,#1c1c1e 3.5px)}.nd.unc{background:#ff9500;color:#1c1300}
 .pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .leaflet-popup-content-wrapper{border-radius:14px;background:var(--solid);color:var(--ink);box-shadow:var(--shadow)}
 .leaflet-popup-tip{background:var(--solid)}
@@ -272,6 +274,12 @@ const altGroup=L.layerGroup().addTo(map);
 const casing=L.polyline([],{color:'#000',weight:11,opacity:.12,interactive:false}).addTo(map);
 const plainLine=L.polyline([],{color:'#007aff',weight:7,opacity:.95}).addTo(map);
 const segGroup=L.layerGroup().addTo(map);
+const nodeGroup=L.layerGroup().addTo(map);
+const nodeIcon=k=>L.divIcon({className:'',iconSize:[18,18],iconAnchor:[9,9],html:`<div class="nd ${k}">${k==='signal'?'':'!'}</div>`});
+function paintNodes(r){
+  nodeGroup.clearLayers();if(!r||!r.nodes)return;
+  r.nodes.forEach(n=>{if(n.kind==='cross')return;L.marker([n.lat,n.lon],{icon:nodeIcon(n.kind),interactive:true,keyboard:false}).bindTooltip(n.kind==='signal'?'Cruce con semáforo':'Cruce sin semáforo').addTo(nodeGroup)});
+}
 const doneLine=L.polyline([],{color:'#8e8e93',weight:7,opacity:.9,interactive:false}).addTo(map);
 const pinIcon=c=>L.divIcon({className:'',html:`<div class="pin" style="background:${c}"></div>`,iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-28]});
 const fromMarker=L.marker(LIMA,{icon:pinIcon('#007aff'),draggable:true});
@@ -491,7 +499,7 @@ assign uphillcutoff 1.5
 ---context:way
 assign iscycle = ${tags}
 assign isfoot = highway=footway|pedestrian|path|steps
-assign noaccess = or highway=motorway|motorway_link|trunk|trunk_link or bicycle=no|use_sidepath access=private|no
+assign noaccess = or highway=motorway|motorway_link|trunk|trunk_link|steps or bicycle=no|use_sidepath access=private|no
 assign onewayback = if reversedirection=yes then oneway=yes|true|1 else oneway=-1
 assign onewaypenalty = if onewayback then ( if iscycle then 3 else 15 ) else 0
 assign base = if iscycle then 1 else if highway=living_street|residential then 2.5 else if highway=service|unclassified|track then 3 else if highway=tertiary|tertiary_link then 3.5 else if highway=secondary|secondary_link then 4.5 else if highway=primary|primary_link then 6 else if isfoot then ( if highway=steps then 40 else 5 ) else 6
@@ -525,27 +533,49 @@ function buildRuns(pts,c,ends){
   }
   return runs;
 }
+function placeNodes(nodes,pts,c){
+  const out=[];let j=0;
+  for(const n of nodes){
+    let bi=j,bd=1e9;for(let i=j;i<pts.length;i++){const d=dist([n.lat,n.lon],pts[i]);if(d<bd){bd=d;bi=i}if(d>bd+300)break}
+    if(bd>30)continue;j=bi;const at=c[bi];
+    const prev=out[out.length-1];
+    if(prev&&at-prev.at<25){if(n.kind==='signal')prev.kind='signal';continue}
+    out.push({...n,at});
+  }
+  return out;
+}
 async function brouter(a,b,profile,alt){
   const pid=profile==='max'?await getMaxcyc():profile;
-  const r=await fetch(`https://brouter.de/brouter?lonlats=${a.lon},${a.lat}|${b.lon},${b.lat}&profile=${pid}&alternativeidx=${alt}&format=geojson`);
+  const r=await fetch(`https://brouter.de/brouter?lonlats=${a.lon},${a.lat}|${b.lon},${b.lat}&profile=${pid}&alternativeidx=${alt}&format=geojson${profile==='max'?'':'&profile:allow_steps=0'}`);
   if(!r.ok)throw new Error('brouter');const g=await r.json();
   const f=g.features[0],pr=f.properties;
   const pts=f.geometry.coordinates.map(p=>[p[1],p[0]]);const c=cumDist(pts);
-  let cyc=0,tot=0,runs=null;
+  let cyc=0,tot=0,runs=null,nodes=[],stepsM=0,bridgeM=0;
   if(Array.isArray(pr.messages)&&pr.messages.length>1){
-    const h=pr.messages[0],di=h.indexOf('Distance'),wi=h.indexOf('WayTags'),xi=h.indexOf('Longitude'),yi=h.indexOf('Latitude');
+    const h=pr.messages[0],di=h.indexOf('Distance'),wi=h.indexOf('WayTags'),ni=h.indexOf('NodeTags'),xi=h.indexOf('Longitude'),yi=h.indexOf('Latitude');
     const ends=[];
-    for(const m of pr.messages.slice(1)){const d=+m[di]||0,cy=CYC.test(m[wi]||'');tot+=d;if(cy)cyc+=d;ends.push({lon:+m[xi]/1e6,lat:+m[yi]/1e6,cyc:cy})}
+    for(const m of pr.messages.slice(1)){
+      const d=+m[di]||0,wt=m[wi]||'',nt=ni>=0?(m[ni]||''):'',cy=CYC.test(wt),lat=+m[yi]/1e6,lon=+m[xi]/1e6;
+      tot+=d;if(cy)cyc+=d;ends.push({lon,lat,cyc:cy});
+      if(/highway=steps/.test(wt))stepsM+=d;
+      if(/highway=(footway|path|pedestrian)/.test(wt)&&/bridge=yes/.test(wt))bridgeM+=d;
+      let kind=null;
+      if(/traffic_signals/.test(nt))kind='signal';
+      else if(/crossing=(uncontrolled|unmarked|no)/.test(nt))kind='unc';
+      else if(/crossing=|highway=crossing/.test(nt))kind='cross';
+      if(kind)nodes.push({lat,lon,kind});
+    }
     if(ends.length)runs=buildRuns(pts,c,ends);
   }
-  return{pts,cum:c,len:c[c.length-1],ascend:+pr['filtered ascend']||0,cyc:tot?cyc/tot:null,runs,man:geomManeuvers(pts,c),label:LABEL[profile]||'Ruta'};
+  nodes=placeNodes(nodes,pts,c);
+  return{pts,cum:c,len:c[c.length-1],ascend:+pr['filtered ascend']||0,cyc:tot?cyc/tot:null,runs,nodes,stepsM,bridgeM,man:geomManeuvers(pts,c),label:LABEL[profile]||'Ruta'};
 }
 async function osrm(a,b){
   const r=await fetch(`https://routing.openstreetmap.de/routed-bike/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&steps=true&alternatives=true`);
   if(!r.ok)throw new Error('osrm');const g=await r.json();
   if(!g.routes||!g.routes.length)throw new Error('osrm');
   return g.routes.slice(0,2).map((rt,k)=>{const pts=rt.geometry.coordinates.map(p=>[p[1],p[0]]);const c=cumDist(pts);
-    return{pts,cum:c,len:c[c.length-1],ascend:0,cyc:null,runs:null,man:osrmManeuvers(rt.legs[0].steps,pts,c),label:k?'Directa alternativa':'Más directa'}});
+    return{pts,cum:c,len:c[c.length-1],ascend:0,cyc:null,runs:null,nodes:null,stepsM:null,man:osrmManeuvers(rt.legs[0].steps,pts,c),label:k?'Directa alternativa':'Más directa'}});
 }
 function similar(r1,r2){
   if(Math.abs(r1.len-r2.len)/Math.max(r1.len,r2.len)>0.03)return false;
@@ -568,12 +598,12 @@ async function plan(){
   const uniq=[];for(const r of list)if(!uniq.some(u=>similar(u,r)))uniq.push(r);
   if(!uniq.length){$('routes').innerHTML='';showErr('No se pudo calcular la ruta. Revisa tu conexión.');return}
   const tmin=Math.min(...uniq.map(estMin));
-  uniq.forEach(r=>{r.min=estMin(r);r.score=(r.cyc??0.15)-Math.max(0,r.min/tmin-1)*0.7});
+  uniq.forEach(r=>{r.min=estMin(r);r.score=(r.cyc??0.15)-Math.max(0,r.min/tmin-1)*0.7-(r.stepsM>0?2:0)-(r.stepsM==null?0.3:0)});
   uniq.sort((x,y)=>y.score-x.score);uniq[0].best=true;
   uniq.reduce((m,r)=>r.min<m.min?r:m,uniq[0]).fast=true;
   routes=uniq.slice(0,5);sel=0;renderRoutes();drawRoutes(true);
 }
-function clearRoutes(){routes=[];route=null;altGroup.clearLayers();segGroup.clearLayers();plainLine.setLatLngs([]);casing.setLatLngs([]);doneLine.setLatLngs([]);$('routes').innerHTML=''}
+function clearRoutes(){routes=[];route=null;altGroup.clearLayers();segGroup.clearLayers();nodeGroup.clearLayers();plainLine.setLatLngs([]);casing.setLatLngs([]);doneLine.setLatLngs([]);$('routes').innerHTML=''}
 function strip(r){
   if(!r.runs)return '';
   return '<div class="strip">'+r.runs.map(x=>`<i class="${x.cyc?'cy':'st'}" style="flex:${Math.max(x.to-x.from,1).toFixed(0)}"></i>`).join('')+'</div>';
@@ -588,6 +618,7 @@ function renderRoutes(){
       <div class="rtop"><span class="rt">${fmtMin(r.min)}</span><span class="rd">${fmt(r.len)} · llegas ${clock(now+r.min*60000)}</span></div>
       <div class="rsub">${tags}<span>${esc(r.label)}</span></div>
       ${pct==null?'<div class="rsub">Indica nombres de calles · sin datos de ciclovía</div>':`${strip(r)}<div class="rsub"><span><i class="sw cy"></i>${fmt(r.len*r.cyc)} ciclovía · ${pct}%</span><span><i class="sw st"></i>${fmt(r.len*(1-r.cyc))} pista</span>${r.ascend?`<span>↗ ${Math.round(r.ascend)} m</span>`:''}</div>`}
+      ${r.nodes?`<div class="rsub"><span>🚦 ${r.nodes.filter(x=>x.kind==='signal').length} semáforos</span><span>⚠ ${r.nodes.filter(x=>x.kind==='unc').length} cruces sin semáforo</span>${r.stepsM>0?'<span style="color:var(--red);font-weight:600">Tiene gradas</span>':'<span style="color:var(--green)">Sin gradas</span>'}${r.bridgeM>0?'<span>Puente peatonal</span>':''}</div>`:'<div class="rsub">Puede incluir puentes peatonales con gradas</div>'}
     </button>`}).join('')+'</div><button class="go" id="bGo">Ir</button>';
   $('bGo').onclick=startNav;
 }
@@ -606,7 +637,7 @@ function paintRoute(r){
 function drawRoutes(fit){
   altGroup.clearLayers();doneLine.setLatLngs([]);
   routes.forEach((r,i)=>{if(i===sel)return;const l=L.polyline(r.pts,{color:'#8e8e93',weight:6,opacity:.45}).addTo(altGroup);l.on('click',ev=>{L.DomEvent.stop(ev);sel=i;renderRoutes();drawRoutes(false)})});
-  route=routes[sel];route.lastI=0;paintRoute(route);
+  route=routes[sel];route.lastI=0;paintRoute(route);paintNodes(route);
   if(fit){const wide=innerWidth>=900;map.fitBounds(casing.getBounds(),wide?{paddingTopLeft:[430,40],paddingBottomRight:[40,40]}:{paddingTopLeft:[30,60],paddingBottomRight:[30,innerHeight*.5+20]})}
 }
 
@@ -743,7 +774,7 @@ async function reroute(){
   say('Recalculando',{urgent:true});
   const a={lat:me.lat,lon:me.lon};
   const tries=route.runs?[()=>brouter(a,to,'max',0),()=>brouter(a,to,'safety',0),()=>osrm(a,to).then(x=>x[0])]:[()=>osrm(a,to).then(x=>x[0]),()=>brouter(a,to,'safety',0)];
-  for(const f of tries){try{const r=await f();r.min=estMin(r);route=r;routes=[r];sel=0;route.lastI=0;announced={};paintRoute(r);doneLine.setLatLngs([]);offCount=0;return}catch(e){}}
+  for(const f of tries){try{const r=await f();r.min=estMin(r);route=r;routes=[r];sel=0;route.lastI=0;announced={};paintRoute(r);paintNodes(r);doneLine.setLatLngs([]);offCount=0;return}catch(e){}}
   toast('Sin conexión para recalcular');
 }
 let lastNav=null;
@@ -794,6 +825,14 @@ function navTick(){
       if(left<=15&&!announced['rn'+k]){announced['rn'+k]=1;announced['rf'+k]=1;
         say(nx.cyc?'Entra a la ciclovía.':'Termina la ciclovía. Ten cuidado con los autos.',{urgent:true})}
     }
+  }
+  // cruces
+  if(route.nodes){
+    const nx=route.nodes.find(x=>x.at>n.along+5&&x.kind!=='cross');
+    if(nx){const dn=nx.at-n.along,kk='x'+Math.round(nx.at);
+      const turnNear=route.man.some(m=>Math.abs(m.at-nx.at)<40);
+      if(dn<=Math.max(60,v/3.6*8)&&dn>15&&!announced[kk]&&!turnNear){announced[kk]=1;
+        say(nx.kind==='signal'?'Semáforo adelante.':'Cruce sin semáforo adelante. Mira a ambos lados.')}}
   }
   // próximo giro
   const ni=route.man.findIndex(m=>m.at>n.along+3);
