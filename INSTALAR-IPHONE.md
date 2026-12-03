@@ -22,9 +22,15 @@ La app se compila sola en GitHub cada vez que se actualiza. Tú solo la descarga
 3. Abre CicloLima. Cuando pida la ubicación, elige **Permitir mientras se usa la app**. Al empezar tu primera navegación te preguntará si quieres cambiar a **Permitir siempre**: acepta, así te sigue guiando con la pantalla bloqueada.
 4. Revisa **Ajustes → CicloLima → Ubicación**: que diga **Siempre** y que **Ubicación exacta** esté activada.
 
-## Cada 7 días
+## Cada 7 días (lo más rápido)
 
-Con el Apple ID gratis, Apple hace que la app deje de abrir a los 7 días. Repite los pasos de **Instalar** (1 minuto).
+Con el Apple ID gratis, Apple hace que la app deje de abrir a los 7 días. Para reinstalarla:
+
+1. Conecta el iPhone con el cable y desbloquéalo.
+2. Doble clic en **"Reinstalar CicloLima"** en el escritorio. Baja la última versión, revisa que la PC vea el iPhone y abre Sideloadly con el archivo listo.
+3. En Sideloadly: arrastra **CicloLima.ipa** y presiona **Start**. Tu Apple ID ya queda guardado.
+
+También puedes pedírselo a Claude: "reinstala CicloLima".
 
 - **No borres la app antes de reinstalar.** Instálala encima: así **se conserva todo lo que aprendió** (velocidades, semáforos, viajes, favoritos).
 - Sideloadly también puede renovarla solo: en Sideloadly, menú del iPhone → activa *Auto refresh*. La PC tiene que estar prendida, con Sideloadly abierto y en la misma red WiFi que el iPhone.
@@ -50,6 +56,10 @@ Después, en CicloLima → **Voz → Locutor**, elige esa voz y toca **Probar vo
 3. Con audífonos y Apple Music sonando, la música **baja de volumen** cuando la app habla y luego vuelve a la normalidad.
 4. Al llegar, la app guarda el viaje y aprende de él.
 
+## Grabar un viaje sin navegar
+
+Para rutas que ya conoces: toca **● Grabar viaje sin navegar**, bloquea la pantalla y pedalea. Al terminar, toca **Finalizar**. La app no te da indicaciones, pero aprende igual: tu velocidad en ciclovía y en pista, cuánto esperas en cada semáforo y cuánto tardas según la hora. Además guarda tu camino: la próxima vez que planees ese trayecto, te aparece como **"Tu ruta habitual"**, con indicaciones de giro.
+
 ## Si algo falla
 
 | Problema | Qué hacer |
@@ -57,5 +67,5 @@ Después, en CicloLima → **Voz → Locutor**, elige esa voz y toca **Probar vo
 | "No se puede verificar la app" | Ajustes → General → VPN y gestión de dispositivos → Confiar. |
 | La app no abre después de unos días | Pasaron los 7 días: reinstala con Sideloadly (sin borrarla). |
 | No habla con la pantalla bloqueada | Ajustes → CicloLima → Ubicación → **Siempre**. Revisa que el volumen no esté en cero. |
-| Sideloadly no ve el iPhone | Desbloquea el iPhone, usa otro cable, reinstala iTunes (la versión de la web). |
+| Sideloadly no ve el iPhone ("no device detected") | Desbloquea el iPhone y toca Confiar. Si sigue igual, falta **Apple Mobile Device Support**: `winget install Apple.AppleMobileDeviceSupport` y vuelve a abrir Sideloadly. |
 | Sideloadly dice "maximum apps" | Con el Apple ID gratis solo puedes tener 3 apps instaladas así. Borra otra app instalada con Sideloadly. |
