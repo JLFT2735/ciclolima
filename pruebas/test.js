@@ -155,7 +155,9 @@ async function native(browser) {
 
   // recálculo: salirse de la ruta → pide varias rutas y elige una (queda en el registro)
   await send(HOME, 0); await page.clock.runFor(500);
-  await page.click('#bGo'); await page.clock.runFor(500);
+  await page.click('#bGo'); await page.clock.runFor(200);
+  ok('scooter: al tocar Ir pregunta la batería (estimada 80%)', await page.locator('#battSheet').isVisible() && /Estimada: 80%/.test(await page.locator('#bsNote').innerText()), await page.locator('#bsNote').innerText());
+  await page.click('#bsSkip'); await page.clock.runFor(500);
   for (const k of [1, 2, 3, 4]) { await page.clock.runFor(3000); await send([HOME[0] + 0.0012 + k * 0.0003, HOME[1] + 0.001]); }
   await page.clock.runFor(2000);
   log = await page.evaluate(() => window.__log);
@@ -215,7 +217,10 @@ async function native(browser) {
   await page.click('#sumOk').catch(() => {});
   await page.click('[data-veh="scooter"]');
   await page.clock.runFor(60000); await send(PTS[0], 0);
-  await page.click('#bRec'); await page.clock.runFor(300);
+  await page.click('#bRec'); await page.clock.runFor(200);
+  // grabar también pregunta la batería
+  await page.fill('#bsPct', '80'); await page.click('#bsGo'); await page.clock.runFor(300);
+  ok('scooter grabar: pregunta la batería antes de grabar', await page.locator('#ntop').isVisible() && /Grabando/.test(await page.locator('#nDist').innerText()));
   for (let i = 0; i < PTS.length; i++) { await page.clock.runFor(6000); await send(PTS[i], 6); }
   await page.click('#bEnd'); await page.clock.runFor(1500);
   const phB = await page.getAttribute('#battB', 'placeholder');
@@ -227,6 +232,13 @@ async function native(browser) {
   ok('scooter: aprende el consumo (80% → 68% en ~2,4 km) y la batería queda en 68%', bt && bt.pct === 12 && bt.km > 2.2 && bt.km < 2.7 && /ahora\s*68%/.test(lb) && /Recorrido registrado/.test(lb), JSON.stringify(bt));
   await page.click('#bCharged');
   ok('scooter: "lo cargué al 100%"', /100%/.test(await page.locator('#learnBox').innerText()));
+  // rayitas: con 2 rayas (≈30%) y la estimada en 100% → se corrige a 30% aproximado (no se usa para aprender)
+  await page.click('[data-fav="ida"]'); await page.waitForSelector('#bGo'); await page.clock.runFor(300);
+  await page.click('#bGo'); await page.clock.runFor(200);
+  await page.click('[data-bars="2"]'); await page.click('#bsGo'); await page.clock.runFor(500);
+  const reads = JSON.parse((await page.evaluate(() => window.__prefs)).battReads || '[]');
+  ok('scooter: acepta rayitas (2 rayas ≈ 30%, aproximado)', reads.length && reads[reads.length - 1].pct === 30 && reads[reads.length - 1].aprox === 1 && await page.locator('#ntop').isVisible(), JSON.stringify(reads.slice(-2)));
+  await page.click('#bEnd'); await page.clock.runFor(500); await page.click('#sumOk').catch(() => {});
   await page.click('[data-veh="bike"]');
   await page.screenshot({ path: path.join(__dirname, 'capturas', 'native.png') });
   ok('sin errores de JavaScript (app)', errors.length === 0, errors.join(' | '));

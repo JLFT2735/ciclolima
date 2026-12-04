@@ -300,6 +300,16 @@ button{cursor:pointer}
   <button class="go" id="sumOk" style="background:var(--blue)">Listo</button>
 </div></div>
 
+<div class="modal" id="battSheet"><div class="box">
+  <h2>🔋 ¿Cuánta batería tiene?</h2>
+  <p class="muted" id="bsNote" style="margin:-6px 0 12px"></p>
+  <div class="batt"><label>Lo que marca el scooter o la app de Grin<br><input id="bsPct" type="number" inputmode="numeric" min="1" max="100" placeholder="—"> %</label></div>
+  <p class="muted" style="margin:0 0 6px">¿Solo ves rayitas? Toca cuántas hay:</p>
+  <div class="chips" id="bsBars" style="padding:0 0 12px"></div>
+  <button class="go" id="bsGo" style="background:var(--blue)">Empezar</button>
+  <button class="lnk" id="bsSkip" style="width:100%;margin-top:6px">Saltar (usar la estimada)</button>
+</div></div>
+
 <div id="pb">
   <div class="top"><span>Ciclovías de Lima · ProBike</span><button id="bPBclose">Cerrar</button></div>
   <iframe title="Mapa de ciclovías ProBike" data-src="https://www.google.com/maps/d/embed?mid=1rkquO3tVrNzMMDcLdDl_n9JFN8jbNgms"></iframe>
@@ -611,18 +621,46 @@ let batt=store.get('batt',{});
 let odo=store.get('odo',{}),battReads=store.get('battReads',[]);
 {const o=store.get('battNow',null);if(o&&o.pct&&!battReads.length)battReads.push({t:o.t,pct:o.pct,sco:scoId,km:odo[scoId]||0})}   // versión anterior
 const lastRead=sco=>{for(let i=battReads.length-1;i>=0;i--)if(battReads[i].sco===sco)return battReads[i];return null};
-function battRead(pct,sco,km){
+// aprox = leída por rayitas (cada raya ≈ 20%): sirve para estimar, pero no para aprender el consumo
+function battRead(pct,sco,km,aprox){
   sco=sco||scoId;km=km??(odo[sco]||0);
   const prev=lastRead(sco);let learned=false;
   // bajó la batería y recorriste ≥1 km: eso gastó (si subió, la cargaste: no se aprende nada)
-  if(prev&&km-prev.km>=1&&prev.pct>pct){
+  if(prev&&!aprox&&!prev.aprox&&km-prev.km>=1&&prev.pct>pct){
     const x=batt[sco]||(batt[sco]={km:0,pct:0});x.km+=km-prev.km;x.pct+=prev.pct-pct;
     if(x.km>150){const f=150/x.km;x.km*=f;x.pct*=f}   // lo reciente pesa más
     store.set('batt',batt);learned=true;
   }
-  battReads.push({t:Date.now(),pct,sco,km:+km.toFixed(2)});battReads=battReads.slice(-40);store.set('battReads',battReads);
+  const r={t:Date.now(),pct,sco,km:+km.toFixed(2)};if(aprox)r.aprox=1;
+  battReads.push(r);battReads=battReads.slice(-40);store.set('battReads',battReads);
   return learned;
 }
+/* al empezar un viaje en scooter (navegar o grabar): pregunta la batería. Número exacto o rayitas; se puede saltar. */
+const BARS=[[5,90],[4,70],[3,50],[2,30],[1,10]];
+let bsNext=null,bsBar=null;
+function askBatt(next){
+  if(vehicle!=='scooter'){next();return}
+  bsNext=next;bsBar=null;
+  const b=battEst();
+  $('bsNote').textContent=b?`Estimada: ${Math.round(b.pct)}% (según tus viajes desde el último dato). Escríbela si la ves: así la app aprende cuánto gasta tu scooter.`:'Escríbela para saber con cuánta batería llegas. Con cada dato la app aprende cuánto gasta tu scooter.';
+  $('bsPct').value='';$('bsPct').placeholder=b?'≈'+Math.round(b.pct):'—';
+  $('bsBars').innerHTML=BARS.map(([n])=>`<button class="chip" data-bars="${n}">${'▮'.repeat(n)} ${n}</button>`).join('');
+  $('bsSkip').style.display=b?'':'none';
+  $('battSheet').style.display='flex';
+}
+$('bsBars').onclick=e=>{const n=+e.target.closest('[data-bars]')?.dataset.bars;if(!n)return;bsBar=n;$('bsPct').value='';
+  [...$('bsBars').children].forEach(c=>c.classList.toggle('on',+c.dataset.bars===n))};
+$('bsPct').addEventListener('input',()=>{bsBar=null;[...$('bsBars').children].forEach(c=>c.classList.remove('on'))});
+function bsClose(){$('battSheet').style.display='none';const f=bsNext;bsNext=null;if(f)f()}
+$('bsGo').onclick=()=>{
+  const v=+$('bsPct').value;
+  if(v>0&&v<=100){if(battRead(v))toast('🔋 Aprendí cuánto gasta tu scooter',2500)}
+  else if(bsBar){const bars=BARS.find(x=>x[0]===bsBar)[1],b=battEst();
+    // si la estimada calza con las rayitas, se queda la estimada (es más precisa); si no, se corrige
+    if(!b||Math.abs(b.pct-bars)>10)battRead(bars,null,null,true)}
+  bsClose();
+};
+$('bsSkip').onclick=bsClose;
 function battEst(sco){
   sco=sco||scoId;const sc=SCOOTERS.find(s=>s.id===sco),last=lastRead(sco);
   if(!last||!sc)return null;
@@ -892,7 +930,7 @@ function renderRoutes(){
       ${r.walkM>15||r.dangerM>0?`<div class="rsub">${r.walkM>15?`<span><i class="sw walk"></i>${fmt(r.walkM)} a pie (bájate)</span>`:''}${r.dangerM>0?'<span style="color:var(--red);font-weight:600">⚠ Pasa por rampa o vía rápida</span>':''}</div>`:''}
       ${r.nodes?`<div class="rsub"><span>🚦 ${r.nodes.filter(x=>x.kind==='signal').length} semáforos</span><span>⚠ ${r.nodes.filter(x=>x.kind==='unc').length} cruces sin semáforo</span>${r.stepsM>0?'<span style="color:var(--red);font-weight:600">Tiene gradas</span>':'<span style="color:var(--green)">Sin gradas</span>'}${r.bridgeM>0?'<span>Puente peatonal</span>':''}</div>`:'<div class="rsub">Puede incluir puentes peatonales con gradas</div>'}
     </button>`}).join('')+'</div>'+(vehicle==='scooter'?`<div class="batt" style="margin:10px 0 0"><label>🔋 Batería del scooter ahora${battEst()&&!battEst().real?` · estimada <b>${battNowPct()}%</b>`:''}<br><input id="battNow" type="number" inputmode="numeric" min="1" max="100" placeholder="${battEst()&&!battEst().real?'¿cuánto marca?':'—'}" value="${battEst()&&battEst().real&&battEst().age<1800000?battNowPct():''}"> %</label></div><p class="muted" style="margin:4px 2px 0;font-size:13px">Escríbela cuando la veas (en el scooter o en la app de Grin): con cada dato la estimación se vuelve más exacta.</p><button class="lnk" id="bCmp">Comparar scooters en esta ruta ›</button>`:'')+'<button class="go" id="bGo">Ir</button>';
-  $('bGo').onclick=startNav;
+  $('bGo').onclick=()=>askBatt(startNav);
   if($('battNow'))$('battNow').onchange=e=>{const v=+e.target.value;if(!(v>0&&v<=100))return;if(battRead(v))toast('🔋 Aprendí cuánto gasta tu scooter',2500);renderSettings();renderRoutes()};
   if($('bCmp'))$('bCmp').onclick=openCompare;
 }
@@ -1283,7 +1321,7 @@ function updateTod(start,time,pred){
 }
 
 /* ---------- grabar un viaje sin navegar: graba el GPS y al final reconstruye las calles para aprender ---------- */
-$('bRec').onclick=startRec;
+$('bRec').onclick=()=>askBatt(startRec);
 function startRec(){
   if(navOn||recOn)return;
   recOn=true;follow=true;rec={start:Date.now(),dist:0,pts:[],veh:vehicle};
