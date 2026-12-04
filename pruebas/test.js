@@ -163,7 +163,7 @@ async function native(browser) {
   await page.click('#bEnd'); await page.clock.runFor(1000);
   log = await page.evaluate(() => window.__log);
   const reg2 = JSON.parse(log.files.filter(f => /^registros\//.test(f.path)).slice(-1)[0].data);
-  ok('registro del recálculo con opciones', reg2.ev.some(e => e[1] === 'recalcula') && reg2.ev.some(e => e[1] === 'nueva-ruta' && e[2].opciones.length >= 1) && reg2.rutas.length === 2 && reg2.bateria === 80, JSON.stringify(reg2.ev.find(e => e[1] === 'nueva-ruta')).slice(0, 200));
+  ok('registro del recálculo con opciones', reg2.ev.some(e => e[1] === 'recalcula') && reg2.ev.some(e => e[1] === 'nueva-ruta' && e[2].opciones.length >= 1) && reg2.rutas.length === 2 && reg2.bateria && reg2.bateria.pct === 80 && log.spoken.some(s => /Batería 80 por ciento: llegas con unos 7\d/.test(s.text)), JSON.stringify(reg2.ev.find(e => e[1] === 'nueva-ruta')).slice(0, 200));
   ok('scooter: pide la batería al llegar con la de salida ya puesta', !(await page.locator('#battBox').isHidden()) || reg2.resumen.dist < 1000, String(reg2.resumen.dist));
   await page.click('#sumOk');
 
@@ -210,6 +210,24 @@ async function native(browser) {
   const rtxt = await page.locator('#routes').innerText();
   console.log('DEBUG brouter reqs tras planear:', brReqs.slice(-6).map(u => (decodeURIComponent(u).match(/\|/g) || []).length + ':' + decodeURIComponent(u).slice(31, 90)).join('\n'));
   ok('ruta habitual: aparece como opción recomendada', /Tu ruta habitual/.test(rtxt) && /Recomendada/.test(await page.locator('#routes .r').first().innerText()) && /Tu ruta habitual/.test(await page.locator('#routes .r').first().innerText()), rtxt.replace(/\s+/g, ' ').slice(0, 200));
+
+  // scooter + grabar sin navegar: el odómetro baja la batería estimada y con la lectura de llegada aprende el consumo
+  await page.click('#sumOk').catch(() => {});
+  await page.click('[data-veh="scooter"]');
+  await page.clock.runFor(60000); await send(PTS[0], 0);
+  await page.click('#bRec'); await page.clock.runFor(300);
+  for (let i = 0; i < PTS.length; i++) { await page.clock.runFor(6000); await send(PTS[i], 6); }
+  await page.click('#bEnd'); await page.clock.runFor(1500);
+  const phB = await page.getAttribute('#battB', 'placeholder');
+  ok('scooter grabado: pide batería y muestra la estimada (~≈7x)', await page.locator('#battBox').isVisible() && /^≈7\d$/.test(phB), phB);
+  await page.fill('#battB', '68');
+  await page.click('#sumOk'); await page.clock.runFor(300);
+  const lb = await page.locator('#learnBox').innerText();
+  const bt = JSON.parse((await page.evaluate(() => window.__prefs)).batt || '{}').grin;
+  ok('scooter: aprende el consumo (80% → 68% en ~2,4 km) y la batería queda en 68%', bt && bt.pct === 12 && bt.km > 2.2 && bt.km < 2.7 && /ahora\s*68%/.test(lb) && /Recorrido registrado/.test(lb), JSON.stringify(bt));
+  await page.click('#bCharged');
+  ok('scooter: "lo cargué al 100%"', /100%/.test(await page.locator('#learnBox').innerText()));
+  await page.click('[data-veh="bike"]');
   await page.screenshot({ path: path.join(__dirname, 'capturas', 'native.png') });
   ok('sin errores de JavaScript (app)', errors.length === 0, errors.join(' | '));
   await ctx.close();

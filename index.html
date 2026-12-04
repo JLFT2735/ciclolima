@@ -604,9 +604,32 @@ const PRIO={fast:{cy:0.25,t:2.5,l:'⚡ Llegar rápido'},bal:{cy:1,t:0.7,l:'⚖ E
 const prioNow=()=>PRIO[prio]||PRIO.bal;
 /* consumo real del scooter, por modelo: km recorridos y % de batería gastado */
 let batt=store.get('batt',{});
-// % de batería que escribiste antes de salir (vale 3 horas): muestra con cuánto llegas y se usa al final para aprender el consumo
-let battNow=store.get('battNow',null);
-const battNowPct=()=>battNow&&Date.now()-battNow.t<3*3600000?battNow.pct:null;
+/* Batería estimada del scooter. Grin no deja leerla desde otra app, así que:
+   - odómetro propio por scooter (`odo`): suma los km de cada viaje, navegando o grabando;
+   - lecturas reales (`battReads`): el % que ves en el scooter o en la app de Grin, cuando quieras escribirlo;
+   - entre dos lecturas sin carga en medio aprende cuánto % gasta por km, y con eso estima la batería de ahora. */
+let odo=store.get('odo',{}),battReads=store.get('battReads',[]);
+{const o=store.get('battNow',null);if(o&&o.pct&&!battReads.length)battReads.push({t:o.t,pct:o.pct,sco:scoId,km:odo[scoId]||0})}   // versión anterior
+const lastRead=sco=>{for(let i=battReads.length-1;i>=0;i--)if(battReads[i].sco===sco)return battReads[i];return null};
+function battRead(pct,sco,km){
+  sco=sco||scoId;km=km??(odo[sco]||0);
+  const prev=lastRead(sco);let learned=false;
+  // bajó la batería y recorriste ≥1 km: eso gastó (si subió, la cargaste: no se aprende nada)
+  if(prev&&km-prev.km>=1&&prev.pct>pct){
+    const x=batt[sco]||(batt[sco]={km:0,pct:0});x.km+=km-prev.km;x.pct+=prev.pct-pct;
+    if(x.km>150){const f=150/x.km;x.km*=f;x.pct*=f}   // lo reciente pesa más
+    store.set('batt',batt);learned=true;
+  }
+  battReads.push({t:Date.now(),pct,sco,km:+km.toFixed(2)});battReads=battReads.slice(-40);store.set('battReads',battReads);
+  return learned;
+}
+function battEst(sco){
+  sco=sco||scoId;const sc=SCOOTERS.find(s=>s.id===sco),last=lastRead(sco);
+  if(!last||!sc)return null;
+  const used=((odo[sco]||0)-last.km)*energy({len:1000,ascend:0},sc).pct;
+  return{pct:Math.max(0,Math.min(100,last.pct-used)),real:used<0.5,age:Date.now()-last.t};
+}
+const battNowPct=()=>{const b=battEst();return b?Math.round(b.pct):null};
 function routeSecs(r,raw){
   const base=speedKmh();
   let secs=0;
@@ -667,11 +690,14 @@ function renderSettings(){
     (known?`<div class="li"><span>🚦 Semáforos que ya conoce</span><span>${known}</span></div>`:'')+todRows+
     (zoneCount()?`<div class="li"><span>🗺 Zonas donde conoce tu velocidad real</span><span>${zoneCount()}</span></div>`:'')+
     (tracks.some(t=>t.secs&&t.secs[vehicle])?`<div class="li"><span>🧭 Caminos propios con tiempo medido</span><span>${tracks.filter(t=>t.secs&&t.secs[vehicle]).length}</span></div>`:'')+
+    (vehicle==='scooter'?`<div class="li"><span>🔋 Batería ${esc(scoNow().name.replace(/\s*\(.*\)/,''))} ahora</span><span>${battEst()?Math.round(battEst().pct)+'%'+(battEst().real?'':' (estimada)'):'escríbela al planear una ruta'}</span></div><button class="li" id="bCharged"><span>🔌 Lo cargué al 100%</span><span>›</span></button>`+
+      `<div class="li"><span>🛴 Recorrido registrado en este scooter</span><span>${(odo[scoId]||0).toFixed(1).replace('.',',')} km</span></div>`:'')+
     (vehicle==='scooter'&&battWhkm(scoNow())?`<div class="li"><span>🔋 Consumo real ${esc(scoNow().name.replace(/\s*\(.*\)/,''))}</span><span>${battWhkm(scoNow()).toFixed(1).replace('.',',')} Wh/km · ${Math.round(batt[scoId].km)} km</span></div>`:'')+
     `<div class="li"><span>📊 Total ${vehicle==='scooter'?'en scooter':'en bici'}</span><span>${mine.length} viajes · ${km.toFixed(1).replace('.',',')} km</span></div>`;
   $('hist').innerHTML=trips.length?trips.slice(0,8).map(t=>`<div class="li"><span>${esc(t.to)}</span><span>${fmtDur(t.time)} · ${(t.dist/1000).toFixed(1)} km</span></div>`).join(''):'<div class="li"><span style="color:var(--ink2)">Aún no hay viajes. Se guardan al terminar cada navegación.</span></div>';
 }
 $('spd').onclick=e=>{const v=e.target.dataset.spd;if(!v)return;speedSel=v;store.set('speedSel',v);renderSettings();if(routes.length)renderRoutes()};
+$('learnBox').addEventListener('click',e=>{if(!e.target.closest('#bCharged'))return;battRead(100);renderSettings();if(routes.length)renderRoutes();toast('🔌 Batería al 100%: desde aquí la voy descontando con cada viaje',3000)});
 function renderPrio(){$('prio').innerHTML=Object.entries(PRIO).map(([k,v])=>`<button class="chip${prio===k?' on':''}" data-prio="${k}">${v.l}</button>`).join('')}
 $('prio').onclick=e=>{const v=e.target.dataset.prio;if(!v)return;prio=v;store.set('prio',v);renderPrio();if(routes.length&&!navOn)plan()};
 renderPrio();
@@ -862,12 +888,12 @@ function renderRoutes(){
       <div class="rtop"><span class="rt">${fmtMin(r.min)}</span><span class="rd">${fmt(r.len)} · llegas ${clock(now+r.min*60000)}</span></div>
       <div class="rsub">${tags}<span>${esc(r.label)}</span></div>
       ${pct==null?'<div class="rsub">Indica nombres de calles · sin datos de ciclovía</div>':`${strip(r)}<div class="rsub"><span><i class="sw cy"></i>${fmt(r.len*r.cyc)} ciclovía · ${pct}%</span><span><i class="sw st"></i>${fmt(r.len*(1-r.cyc))} pista</span>${r.ascend?`<span>↗ ${Math.round(r.ascend)} m</span>`:''}</div>`}
-      ${vehicle==='scooter'?(()=>{const e=energy(r,scoNow());return `<div class="rsub"><span>🔋 ${e.pct.toFixed(0)}% de batería${e.learned?' (según tus viajes)':''}</span>${battNowPct()!=null?`<span style="font-weight:600;color:${battNowPct()-e.pct<10?'var(--red)':'var(--green)'}">llegas con ~${Math.max(0,Math.round(battNowPct()-e.pct))}%</span>`:''}<span>${Math.round(e.wh)} Wh</span><span>${soles(e.cost)}</span><span>${e.trips>=2?Math.floor(e.trips/2)+' idas y vueltas por carga':'⚠ no alcanza ida y vuelta'}</span></div>`})():''}
+      ${vehicle==='scooter'?(()=>{const e=energy(r,scoNow());return `<div class="rsub"><span>🔋 ${e.pct.toFixed(0)}% de batería${e.learned?' (según tus viajes)':''}</span>${battNowPct()!=null?`<span style="font-weight:600;color:${battNowPct()-e.pct<10?'var(--red)':'var(--green)'}">llegas con ~${Math.max(0,Math.round(battNowPct()-e.pct))}%${battEst().real?'':' (estimado)'}</span>`:''}<span>${Math.round(e.wh)} Wh</span><span>${soles(e.cost)}</span><span>${e.trips>=2?Math.floor(e.trips/2)+' idas y vueltas por carga':'⚠ no alcanza ida y vuelta'}</span></div>`})():''}
       ${r.walkM>15||r.dangerM>0?`<div class="rsub">${r.walkM>15?`<span><i class="sw walk"></i>${fmt(r.walkM)} a pie (bájate)</span>`:''}${r.dangerM>0?'<span style="color:var(--red);font-weight:600">⚠ Pasa por rampa o vía rápida</span>':''}</div>`:''}
       ${r.nodes?`<div class="rsub"><span>🚦 ${r.nodes.filter(x=>x.kind==='signal').length} semáforos</span><span>⚠ ${r.nodes.filter(x=>x.kind==='unc').length} cruces sin semáforo</span>${r.stepsM>0?'<span style="color:var(--red);font-weight:600">Tiene gradas</span>':'<span style="color:var(--green)">Sin gradas</span>'}${r.bridgeM>0?'<span>Puente peatonal</span>':''}</div>`:'<div class="rsub">Puede incluir puentes peatonales con gradas</div>'}
-    </button>`}).join('')+'</div>'+(vehicle==='scooter'?`<div class="batt" style="margin:10px 0 0"><label>🔋 Batería del scooter ahora (mírala en la app de Grin o en el scooter)<br><input id="battNow" type="number" inputmode="numeric" min="1" max="100" placeholder="—" value="${battNowPct()??''}"> %</label></div><button class="lnk" id="bCmp">Comparar scooters en esta ruta ›</button>`:'')+'<button class="go" id="bGo">Ir</button>';
+    </button>`}).join('')+'</div>'+(vehicle==='scooter'?`<div class="batt" style="margin:10px 0 0"><label>🔋 Batería del scooter ahora${battEst()&&!battEst().real?` · estimada <b>${battNowPct()}%</b>`:''}<br><input id="battNow" type="number" inputmode="numeric" min="1" max="100" placeholder="${battEst()&&!battEst().real?'¿cuánto marca?':'—'}" value="${battEst()&&battEst().real&&battEst().age<1800000?battNowPct():''}"> %</label></div><p class="muted" style="margin:4px 2px 0;font-size:13px">Escríbela cuando la veas (en el scooter o en la app de Grin): con cada dato la estimación se vuelve más exacta.</p><button class="lnk" id="bCmp">Comparar scooters en esta ruta ›</button>`:'')+'<button class="go" id="bGo">Ir</button>';
   $('bGo').onclick=startNav;
-  if($('battNow'))$('battNow').onchange=e=>{const v=+e.target.value;battNow=v>0&&v<=100?{pct:v,t:Date.now()}:null;store.set('battNow',battNow);renderRoutes()};
+  if($('battNow'))$('battNow').onchange=e=>{const v=+e.target.value;if(!(v>0&&v<=100))return;if(battRead(v))toast('🔋 Aprendí cuánto gasta tu scooter',2500);renderSettings();renderRoutes()};
   if($('bCmp'))$('bCmp').onclick=openCompare;
 }
 $('routes').addEventListener('click',e=>{const c=e.target.closest('[data-r]');if(!c)return;sel=+c.dataset.r;renderRoutes();drawRoutes(false)});
@@ -1135,6 +1161,13 @@ function startNav(){
   let msg='Vamos. Llegada estimada a las '+sayClock(Date.now()+route.min*60000)+'. ';
   if(route.runs){const r0=route.runs[0];msg+=r0.t==='cy'?'Empiezas por ciclovía. ':r0.t==='walk'?`Empiezas por un tramo peatonal de ${sayDist(r0.to-r0.from)}. `:`Empiezas sin ciclovía, por la pista, durante ${sayDist(r0.to-r0.from)}. `}
   if(route.man[0])msg+='Luego, '+route.man[0].t.toLowerCase()+'.';
+  // scooter: con cuánta batería llegas y si alcanza para volver
+  if(vehicle==='scooter'&&battNowPct()!=null){
+    const e=energy(route,scoNow()),now=battNowPct(),arr=Math.max(0,Math.round(now-e.pct));
+    msg+=` Batería ${battEst().real?'':'estimada '}${now} por ciento: llegas con unos ${arr}.`;
+    if(arr<5)msg+=' Ojo: puede que no te alcance.';else if(arr-e.pct<5)msg+=' No te alcanza para volver: carga al llegar.';
+    logEv('bateria',{ahora:now,real:battEst().real,llegada:arr,usa:Math.round(e.pct)});
+  }
   say(msg,{urgent:true});
   keepAwake();
   clearInterval(timerId);timerId=setInterval(updateBottom,1000);
@@ -1178,23 +1211,28 @@ function finishNav(arrived){
 }
 let lastSum=null;
 function showSummary(title,time,d,veh){
-  lastSum={d,veh,sco:scoId};
+  const sco=scoId;lastSum={d,veh,sco};
+  // scooter: el viaje (navegado o grabado) suma al odómetro → la batería estimada baja sola
+  if(veh==='scooter'&&d>0){
+    const b0=battEst(sco);odo[sco]=(odo[sco]||0)+d/1000;store.set('odo',odo);const b1=battEst(sco);
+    Object.assign(lastSum,{kmEnd:odo[sco],b0,b1});
+  }
   $('sumTitle').textContent=title;$('sumTime').textContent=fmtDur(time);$('sumDist').textContent=(d/1000).toFixed(1)+' km';
   $('sumSpd').textContent=time>30&&d>50?(d/time*3.6).toFixed(1):'—';
   $('sumTip').hidden=true;$('sumTip').innerHTML='';
-  $('battBox').hidden=!(veh==='scooter'&&d>1000);$('battA').value=battNowPct()??'';$('battB').value='';
+  $('battBox').hidden=!(veh==='scooter'&&d>300);$('battA').value='';$('battB').value='';
+  $('battA').placeholder=lastSum.b0?'≈'+Math.round(lastSum.b0.pct):'—';$('battB').placeholder=lastSum.b1?'≈'+Math.round(lastSum.b1.pct):'—';
   $('sumSheet').style.display='flex';
 }
 $('sumOk').onclick=()=>{
   $('sumSheet').style.display='none';
-  // batería al salir y al llegar → consumo real de ese modelo de scooter
-  const a=+$('battA').value,b=+$('battB').value;
-  if(lastSum&&!$('battBox').hidden&&a>0&&a<=100&&b>=0&&a>b){
-    const x=batt[lastSum.sco]||(batt[lastSum.sco]={km:0,pct:0});x.km+=lastSum.d/1000;x.pct+=a-b;
-    if(x.km>150){const f=150/x.km;x.km*=f;x.pct*=f}   // lo reciente pesa más
-    store.set('batt',batt);battNow={pct:b,t:Date.now()};store.set('battNow',battNow);   // la de llegada es la de tu próxima salida
-    renderSettings();if(routes.length)renderRoutes();
-    const sc=SCOOTERS.find(s=>s.id===lastSum.sco);toast(`🔋 Aprendido: ${sc?sc.name.replace(/\s*\(.*\)/,''):'scooter'} gasta ~${(battWhkm(sc)||0).toFixed(1).replace('.',',')} Wh/km`,3500);
+  // lecturas reales de batería (las dos son opcionales; con la de llegada basta) → consumo real de ese scooter
+  const a=+$('battA').value,b=+$('battB').value,S=lastSum;let learned=false;
+  if(S&&S.kmEnd!=null&&!$('battBox').hidden){
+    if(a>0&&a<=100)learned=battRead(a,S.sco,S.kmEnd-S.d/1000)||learned;
+    if($('battB').value!==''&&b>=0&&b<=100)learned=battRead(b,S.sco,S.kmEnd)||learned;
+    if(a||$('battB').value!==''){renderSettings();if(routes.length)renderRoutes()}
+    if(learned){const sc=SCOOTERS.find(s=>s.id===S.sco);toast(`🔋 Aprendido: ${sc?sc.name.replace(/\s*\(.*\)/,''):'scooter'} gasta ~${(battWhkm(sc)||0).toFixed(1).replace('.',',')} Wh/km`,3500)}
   }
   lastSum=null;
 };
@@ -1479,7 +1517,7 @@ function navTick(){
 }
 
 /* ---------- copia de seguridad de lo aprendido ---------- */
-const BACKUP_KEYS=['favs','trips','learn','sigs','tod','picks','tracks','zones','batt','prio','rotOn','speedSel','vehicle','scoId','voiceCfg','showCyc','musicMode'];
+const BACKUP_KEYS=['favs','trips','learn','sigs','tod','picks','tracks','zones','batt','battReads','odo','prio','rotOn','speedSel','vehicle','scoId','voiceCfg','showCyc','musicMode'];
 
 /* ---------- registro detallado de cada viaje (para revisar fallas y mejorar la app) ----------
    GPS segundo a segundo (precisión, velocidad, rumbo, altura), brújula, ruta y tramos, lo que dijo la voz,
@@ -1489,7 +1527,7 @@ const BACKUP_KEYS=['favs','trips','learn','sigs','tod','picks','tracks','zones',
 const LOG_DIR='registros';
 function logStart(kind){
   tlog={app:'CicloLima-registro',v:1,kind,start:Date.now(),fecha:new Date().toISOString(),veh:vehicle,sco:vehicle==='scooter'?scoId:null,
-    nativa:NATIVE,ua:navigator.userAgent,pantalla:[innerWidth,innerHeight],prio,mapaGira:rotOn,bateria:vehicle==='scooter'?battNowPct():null,
+    nativa:NATIVE,ua:navigator.userAgent,pantalla:[innerWidth,innerHeight],prio,mapaGira:rotOn,bateria:vehicle==='scooter'?battEst():null,odometro:vehicle==='scooter'?odo[scoId]||0:null,
     destino:kind==='nav'&&to?{name:to.name,lat:to.lat,lon:to.lon}:null,
     aprendido:{cy:typeKmh('cy'),st:typeKmh('st'),sem:sigWait(),zonas:zoneCount(),hora:todFactor()},
     fix:[],cmp:[],ev:[],rutas:[]};
