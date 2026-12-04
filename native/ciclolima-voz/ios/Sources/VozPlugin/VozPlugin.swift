@@ -1,28 +1,71 @@
 import Foundation
 import AVFoundation
+import CoreLocation
 import Capacitor
 
 /// Voz de navegación de CicloLima.
 /// Usa la sesión de audio como las apps de navegación: modo .voicePrompt,
 /// baja el volumen de la música mientras habla (duckOthers) y lo devuelve al terminar.
 /// Con UIBackgroundModes "audio" + "location" sigue hablando con la pantalla bloqueada.
+/// También da la brújula del iPhone (evento "heading") para girar el mapa cuando vas lento o detenido.
 @objc(VozPlugin)
-public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate {
+public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate, CLLocationManagerDelegate {
     public let identifier = "VozPlugin"
     public let jsName = "Voz"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "speak", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "voices", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "voices", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "startHeading", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stopHeading", returnType: CAPPluginReturnPromise)
     ]
 
     private let synth = AVSpeechSynthesizer()
     private var pending: [ObjectIdentifier: CAPPluginCall] = [:]
     private var releaseWork: DispatchWorkItem?
+    private var headingManager: CLLocationManager?
 
     override public func load() {
         synth.delegate = self
         synth.usesApplicationAudioSession = true
+    }
+
+    // MARK: brújula
+
+    @objc func startHeading(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard CLLocationManager.headingAvailable() else {
+                call.reject("Este iPhone no tiene brújula")
+                return
+            }
+            if self.headingManager == nil {
+                let m = CLLocationManager()
+                m.delegate = self
+                m.headingFilter = 2          // grados: no avisar por cambios más chicos
+                m.headingOrientation = .portrait
+                self.headingManager = m
+            }
+            self.headingManager?.startUpdatingHeading()
+            call.resolve()
+        }
+    }
+
+    @objc func stopHeading(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.headingManager?.stopUpdatingHeading()
+            call.resolve()
+        }
+    }
+
+    public func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
+        // norte verdadero si iOS lo sabe (necesita ubicación); si no, el magnético
+        let h = newHeading.trueHeading >= 0 ? newHeading.trueHeading : newHeading.magneticHeading
+        guard newHeading.headingAccuracy >= 0 else { return }   // < 0 = lectura no válida
+        notifyListeners("heading", data: ["h": h, "acc": newHeading.headingAccuracy])
+    }
+
+    public func locationManagerShouldDisplayHeadingCalibration(_ manager: CLLocationManager) -> Bool {
+        return false
     }
 
     private func activateSession() {

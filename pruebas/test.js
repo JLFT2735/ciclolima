@@ -50,8 +50,12 @@ async function native(browser) {
         { id: 'com.apple.eloquence.es-MX.Eddy', name: 'Eddy (español (México))', lang: 'es-MX', q: 'default' },
         { id: 'com.apple.voice.compact.es-ES.Monica', name: 'Mónica', lang: 'es-ES', q: 'default' },
         { id: 'com.apple.voice.enhanced.es-MX.Paulina', name: 'Paulina (mejorada)', lang: 'es-MX', q: 'enhanced' },
-      ] }), speak: async o => { log.spoken.push(o); }, stop: async () => {} },
-      Filesystem: { writeFile: async o => { log.files.push(o); return { uri: 'file:///tmp/' + o.path }; } },
+      ] }), speak: async o => { log.spoken.push(o); }, stop: async () => {},
+        startHeading: async () => { log.heading = 'on'; }, stopHeading: async () => { log.heading = 'off'; },
+        addListener: async (ev, cb) => { window.__headingCb = cb; return { remove: async () => {} }; } },
+      Filesystem: { writeFile: async o => { log.files.push(o); return { uri: 'file:///tmp/' + o.path }; },
+        readdir: async ({ path }) => ({ files: [...new Set(log.files.filter(f => f.path.startsWith(path + '/')).map(f => f.path.slice(path.length + 1)))].map(name => ({ name })) }),
+        deleteFile: async () => {}, getUri: async ({ path }) => ({ uri: 'file:///docs/' + path }) },
       Share: { share: async o => { log.shares.push(o); } },
     };
     window.Capacitor = { isNativePlatform: () => true, registerPlugin: n => plugins[n] };
@@ -77,11 +81,17 @@ async function native(browser) {
   ok('al navegar pide GPS en segundo plano', !!navW.opt.backgroundMessage && log.removed.includes('w1'), JSON.stringify(navW.opt));
   ok('habla con la voz nativa elegida', log.spoken.length > 0 && /^Vamos/.test(log.spoken[0].text) && log.spoken[0].voice === 'com.apple.voice.enhanced.es-MX.Paulina', log.spoken[0] && log.spoken[0].text);
 
-  // recorrer la ruta a ~18 km/h; esperar 32 s en el semáforo
+  ok('mapa gira durante la navegación y aparecen 🧭 y 🚩', await page.evaluate(() => document.getElementById('map').classList.contains('rot')) && await page.locator('#bRot').isVisible() && await page.locator('#bMark').isVisible());
+  ok('enciende la brújula del iPhone', (await page.evaluate(() => window.__log)).heading === 'on');
+  // recorrer la ruta a ~18 km/h; esperar 32 s en el semáforo (detenido: la brújula marca el rumbo)
   for (let i = 0; i < PTS.length; i++) {
     await page.clock.runFor(8000);
     await send(PTS[i]);
-    if (i === sigIdx) for (let k = 0; k < 8; k++) { await page.clock.runFor(4000); await send(PTS[i], 0); }
+    if (i === 5) await page.click('#bMark');
+    if (i === sigIdx) {
+      for (let k = 0; k < 8; k++) { await page.clock.runFor(4000); await page.evaluate(() => window.__headingCb && window.__headingCb({ h: 130, acc: 10 })); await send(PTS[i], 0); }
+      ok('detenido, el mapa gira con la brújula (rumbo 130°)', /rotate\(-130/.test(await page.evaluate(() => document.getElementById('map').style.transform)), await page.evaluate(() => document.getElementById('map').style.transform));
+    }
   }
   await page.clock.runFor(4000); await send(END, 0);
   await page.clock.runFor(4000);
@@ -102,6 +112,16 @@ async function native(browser) {
   ok('registra la ruta elegida', Object.values(picks).reduce((a, b) => a + b, 0) === 1, JSON.stringify(picks));
   ok('registra factor de hora punta mañana', tod['bike:am'] && tod['bike:am'].n === 1, JSON.stringify(tod));
   ok('copia automática en Documentos', log.files.some(f => f.directory === 'DOCUMENTS' && /respaldo/.test(f.path)));
+  ok('al terminar, el mapa vuelve al norte y se apaga la brújula', !(await page.evaluate(() => document.getElementById('map').classList.contains('rot'))) && log.heading === 'off');
+  const regs = log.files.filter(f => /^registros\/viaje-.*navegacion\.json$/.test(f.path));
+  const reg = regs.length ? JSON.parse(regs[regs.length - 1].data) : null;
+  ok('registro del viaje en Documentos/registros', !!reg && reg.fix.length > 40 && reg.rutas.length === 1 && reg.rutas[0].tramos.length >= 2, reg ? `${regs[0].path} · ${reg.fix.length} GPS · ${reg.ev.length} eventos` : '');
+  ok('registro: voz, 🚩 marca, brújula y resumen', !!reg && reg.ev.some(e => e[1] === 'voz') && reg.ev.some(e => e[1] === 'marca' && e[2].tramo === 'cy') && reg.cmp.length > 0 && reg.resumen && reg.resumen.arrived === true, reg ? JSON.stringify(reg.ev.filter(e => e[1] !== 'voz').slice(0, 4)) : '');
+  ok('aprende velocidad por zonas', Object.keys(JSON.parse(prefs.zones || '{}')).length >= 3, Object.keys(JSON.parse(prefs.zones || '{}')).length + ' zonas');
+  ok('guarda tu camino con el tiempo medido', JSON.parse(prefs.tracks || '[]').some(t => t.secs && t.secs.bike), (prefs.tracks || '').slice(0, 160));
+  await page.clock.runFor(3000);
+  ok('consejo después del viaje', await page.locator('#sumTip').isVisible() && /rutas más rápidas|min menos|min más rápido/.test(await page.locator('#sumTip').innerText()), await page.locator('#sumTip').innerText().catch(() => ''));
+  ok('lista de registros en Ajustes', /navegación/.test(await page.locator('#logBox').innerText()), await page.locator('#logBox').innerText());
 
   await page.click('#sumOk');
   // repetir el mismo trayecto: muestra tu promedio
@@ -129,6 +149,23 @@ async function native(browser) {
   const grinRow = await page.locator('#cmpTable tr.me').innerText();
   ok('Grin en la tabla con consumo real y alquiler', /Grin Smax/.test(grinRow) && /18,4 Wh\/km/.test(grinRow) && /219,90\/mes/.test(grinRow), grinRow.replace(/\s+/g, ' '));
   await page.click('#cmpOk');
+  await page.fill('#battNow', '80'); await page.locator('#battNow').dispatchEvent('change');
+  const rs2 = await page.locator('#routes .r').first().innerText();
+  ok('Grin: con la batería de ahora dice con cuánto llegas', /llegas con ~7\d%/.test(rs2), rs2.replace(/\s+/g, ' ').slice(0, 200));
+
+  // recálculo: salirse de la ruta → pide varias rutas y elige una (queda en el registro)
+  await send(HOME, 0); await page.clock.runFor(500);
+  await page.click('#bGo'); await page.clock.runFor(500);
+  for (const k of [1, 2, 3, 4]) { await page.clock.runFor(3000); await send([HOME[0] + 0.0012 + k * 0.0003, HOME[1] + 0.001]); }
+  await page.clock.runFor(2000);
+  log = await page.evaluate(() => window.__log);
+  ok('recalcula y anuncia la nueva llegada', log.spoken.some(s => /Recalculando/.test(s.text)) && log.spoken.some(s => /Nueva ruta\. Llegas a las/.test(s.text)), log.spoken.slice(-3).map(s => s.text).join(' | '));
+  await page.click('#bEnd'); await page.clock.runFor(1000);
+  log = await page.evaluate(() => window.__log);
+  const reg2 = JSON.parse(log.files.filter(f => /^registros\//.test(f.path)).slice(-1)[0].data);
+  ok('registro del recálculo con opciones', reg2.ev.some(e => e[1] === 'recalcula') && reg2.ev.some(e => e[1] === 'nueva-ruta' && e[2].opciones.length >= 1) && reg2.rutas.length === 2 && reg2.bateria === 80, JSON.stringify(reg2.ev.find(e => e[1] === 'nueva-ruta')).slice(0, 200));
+  ok('scooter: pide la batería al llegar con la de salida ya puesta', !(await page.locator('#battBox').isHidden()) || reg2.resumen.dist < 1000, String(reg2.resumen.dist));
+  await page.click('#sumOk');
 
   // grabar un viaje sin navegar
   await page.click('[data-veh="bike"]');

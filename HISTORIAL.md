@@ -73,7 +73,28 @@ Léelo junto con `CLAUDE.md`, que tiene la referencia técnica completa y actual
   - TrollStore solo funciona hasta iOS 17.0.
   - **No** se recomiendan los "certificados" pagados ni el jailbreak.
 
+### i) Laptop del trabajo: app más inteligente + registro de viajes (4 de diciembre)
+El usuario usó la app 2 días y reportó:
+- "Grabar sin navegar" no se sentía más inteligente.
+- A veces no reconoce bien las ciclovías.
+- Al irse por otra ruta, el recálculo lo redirigía mal (lo devolvía a la ruta original).
+- En navegación el mapa "se quedaba quieto" y no giraba con el rumbo.
+- Pidió un consejo al terminar ("si hubieras ido por X ahorrabas 10 min"), que aprenda que por cierta pista va más rápido, usar los sensores, logs para revisar fallas y leer la batería del Grin.
+
+Qué se hizo (detalle técnico en CLAUDE.md):
+1. **Registro detallado de cada viaje** + botón 🚩 para marcar problemas. Se comparte desde Ajustes → Registro de viajes y se le pasa a Claude.
+2. **Mapa que gira con tu rumbo** (botón 🧭) y **brújula del iPhone** (nueva en el plugin Swift) para cuando vas lento o detenido.
+3. **Recálculo nuevo**: varias rutas en paralelo, respeta hacia dónde vas (sin media vuelta), elige con tus tiempos reales.
+4. **Aprendizaje por zonas** (~220 m) + tu camino real con su **tiempo medido** como "Tu ruta habitual" (también desde la navegación, no solo desde la grabación).
+5. **Consejo después del viaje** (en pantalla y por voz).
+6. **Qué priorizar**: ⚡ Llegar rápido / ⚖ Equilibrado / 🛡 Más ciclovía.
+7. **Batería del scooter**: escribes el % antes de salir y cada ruta dice "llegas con ~X%". Al llegar escribes el % final y la app aprende el consumo real. **Grin no tiene API pública**: el QR es para desbloquear con su app y no da acceso a la batería.
+8. Ciclovías: `cycleway=separate` ahora cuenta como ciclovía.
+- En esta laptop se instaló Node 26 con winget. npm necesita `--registry=https://registry.npmjs.org/`.
+
 ## 3. Pendiente (lo último que quedó abierto)
+
+0. **Revisar el primer registro de viaje real** que mande el usuario: si el mapa gira bien, si la brújula funciona, los recálculos, las ciclovías marcadas con 🚩 y si el consejo tiene sentido.
 
 1. **SideStore**: el usuario preguntó por la renovación por datos móviles. Se le explicó SideStore y se le pidió **su versión de iOS** y conectar el iPhone para configurarlo. Todavía no respondió.
 2. **Aviso de vencimiento** (ofrecido, sin confirmar): mostrar en la app "Vence el martes 9 a las 11:35 p. m. · faltan 3 días", leyendo `embedded.mobileprovision` → `ExpirationDate` desde el plugin Swift, y enviar una notificación local un día antes (haría falta `@capacitor/local-notifications`).
