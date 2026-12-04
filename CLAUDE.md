@@ -61,6 +61,8 @@ Dueño: Jose Luis (JLFT2735). Usa **iPhone**. Vive en Av. Costanera, San Miguel;
 - Los datos (ciclovías, cruces, gradas) dependen de OpenStreetMap; pueden faltar cosas.
 
 ## Cómo probar
+- Historial de la conversación (decisiones, problemas resueltos, pendientes): `HISTORIAL.md`.
+- Pruebas en `pruebas/`: `npm i --no-save playwright@1.49.1`, luego `node scripts/build-www.mjs && node pruebas/test.js` (viaje simulado app + web, usa Edge) y `node pruebas/shots.js` (capturas reales del mapa en `pruebas/capturas/`).
 - Sintaxis: extraer el `<script>` final y `node --check`.
 - Playwright + Chromium: modo web con `context.setGeolocation`; modo app sirviendo `www/index.html` con un `window.Capacitor` falso (`isNativePlatform:()=>true`, `registerPlugin` devuelve mocks de Preferences/BackgroundGeolocation/Voz/Filesystem/Share) y `page.clock` para simular un viaje completo. Respuestas falsas de BRouter/OSRM/Photon/ArcGIS.
 - `npx cap add ios` funciona en Windows para revisar el `Package.swift` y `packageClassList` generados (borrar `ios/` después). La compilación real solo en GitHub Actions.

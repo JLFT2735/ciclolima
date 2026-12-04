@@ -1,0 +1,214 @@
+// Prueba de CicloLima: viaje simulado en modo app nativa (plugins falsos) y modo web.
+const { chromium } = require('playwright');
+const path = require('path');
+const REPO = path.resolve(__dirname, '..').split(path.sep).join('/');
+require('fs').mkdirSync(path.join(__dirname, 'capturas'), { recursive: true });
+
+// Ruta falsa: casa → 1,7 km al este (ciclovía, semáforo a mitad) → giro a la izquierda → 550 m al norte (pista)
+const HOME = [-12.0900, -77.0860], TURN = [-12.0900, -77.0700], END = [-12.0850, -77.0700], SIG = [-12.0900, -77.0780];
+function line(a, b, step) { const n = Math.ceil(Math.hypot((b[0]-a[0])*110540, (b[1]-a[1])*108800) / step); const out = []; for (let i = 0; i <= n; i++) out.push([a[0]+(b[0]-a[0])*i/n, a[1]+(b[1]-a[1])*i/n]); return out; }
+const leg1 = line(HOME, TURN, 40), leg2 = line(TURN, END, 40).slice(1);
+const PTS = leg1.concat(leg2);
+function d(a, b) { const R = 6371000, r = x => x*Math.PI/180; const h = Math.sin(r(b[0]-a[0])/2)**2 + Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(r(b[1]-a[1])/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
+const sigIdx = PTS.findIndex(p => Math.abs(p[1]-SIG[1]) < 0.0002 && p[0] === HOME[0]);
+const SIGP = PTS[sigIdx];
+const row = (p, dist, way, node) => [String(Math.round(p[1]*1e6)), String(Math.round(p[0]*1e6)), '0', String(Math.round(dist)), '1000', '0', '0', '0', '0', way, node, '0', '0'];
+const turnIdx = leg1.length - 1;
+const brouterJson = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { 'filtered ascend': '3', messages: [
+  ['Longitude','Latitude','Elevation','Distance','CostPerKm','ElevCost','TurnCost','NodeCost','InitialCost','WayTags','NodeTags','Time','Energy'],
+  row(SIGP, d(HOME, SIGP), 'highway=cycleway', 'highway=traffic_signals'),
+  row(TURN, d(SIGP, TURN), 'highway=cycleway', ''),
+  row(END, d(TURN, END), 'highway=residential', ''),
+] }, geometry: { type: 'LineString', coordinates: PTS.map(p => [p[1], p[0], 100]) } }] };
+
+async function mockNet(page) {
+  await page.route(/brouter\.de\/brouter\/profile/, r => r.fulfill({ json: { profileid: 'custom_test' } }));
+  await page.route(/brouter\.de\/brouter\?/, r => r.fulfill({ json: brouterJson, headers: { 'access-control-allow-origin': '*' } }));
+  await page.route(/routing\.openstreetmap\.de/, r => r.fulfill({ status: 500, body: 'x' }));
+  await page.route(/nominatim|photon|arcgis\.com\/arcgis\/rest\/services\/World\/Geocode/, r => r.fulfill({ json: { address: { road: 'Av. Prueba' }, features: [], candidates: [] } }));
+  await page.route(/photon\.komoot\.io\/api\/\?q=fin/, r => r.fulfill({ json: { features: [{ geometry: { coordinates: [END[1], END[0]] }, properties: { name: 'Fin de prueba', osm_key: 'place' } }] } }));
+  await page.route(/server\.arcgisonline\.com|tile-cyclosm|google\.com/, r => r.fulfill({ status: 204, body: '' }));
+}
+
+const results = []; const ok = (name, cond, extra = '') => { results.push([cond ? 'OK ' : 'FALLA', name, extra]); };
+
+async function native(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const errors = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  await page.route(/capacitor\.js$/, r => r.fulfill({ contentType: 'application/javascript', body: '' }));
+  await mockNet(page);
+  await page.clock.install({ time: new Date('2026-12-03T07:30:00-05:00') });
+  await page.addInitScript(() => {
+    const log = window.__log = { spoken: [], watchers: [], removed: [], prefsSet: [], files: [], shares: [] };
+    const prefs = window.__prefs = { speedSel: '"18"' };
+    let wid = 0;
+    const plugins = {
+      Preferences: { keys: async () => ({ keys: Object.keys(prefs) }), get: async ({ key }) => ({ value: prefs[key] ?? null }), set: async ({ key, value }) => { prefs[key] = value; log.prefsSet.push(key); } },
+      BackgroundGeolocation: { addWatcher: async (opt, cb) => { const id = 'w' + (++wid); log.watchers.push({ id, opt }); window.__geoCb = cb; return id; }, removeWatcher: async ({ id }) => { log.removed.push(id); }, openSettings: async () => {} },
+      Voz: { voices: async () => ({ voices: [
+        { id: 'com.apple.eloquence.es-MX.Eddy', name: 'Eddy (español (México))', lang: 'es-MX', q: 'default' },
+        { id: 'com.apple.voice.compact.es-ES.Monica', name: 'Mónica', lang: 'es-ES', q: 'default' },
+        { id: 'com.apple.voice.enhanced.es-MX.Paulina', name: 'Paulina (mejorada)', lang: 'es-MX', q: 'enhanced' },
+      ] }), speak: async o => { log.spoken.push(o); }, stop: async () => {} },
+      Filesystem: { writeFile: async o => { log.files.push(o); return { uri: 'file:///tmp/' + o.path }; } },
+      Share: { share: async o => { log.shares.push(o); } },
+    };
+    window.Capacitor = { isNativePlatform: () => true, registerPlugin: n => plugins[n] };
+  });
+  await page.goto('file:///' + REPO + '/www/index.html');
+  await page.clock.runFor(1500);
+  const send = async (p, spd = 5) => { await page.evaluate(([la, lo, s]) => window.__geoCb({ latitude: la, longitude: lo, accuracy: 6, speed: s, bearing: null, time: Date.now() }), [p[0], p[1], spd]); };
+
+  ok('restaura datos guardados en Preferences (velocidad 18)', await page.locator('#spd .chip.on').innerText() === '18 km/h');
+  let log = await page.evaluate(() => window.__log);
+  ok('GPS inicial sin segundo plano', log.watchers.length === 1 && !log.watchers[0].opt.backgroundMessage);
+  ok('elige la voz mejorada (Paulina) y no la Eloquence', (await page.locator('#voices .chip.on').innerText()).startsWith('Paulina'), await page.locator('#voices .chip.on').innerText());
+  ok('oculta "modo música" en la app', await page.locator('#bMusicMode').isHidden());
+
+  await send(HOME, 0);
+  await page.click('[data-fav="ida"]');
+  await page.waitForSelector('#bGo', { timeout: 10000 });
+  ok('ruta con ciclovía y 1 semáforo', /1 semáforos/.test(await page.locator('#routes').innerText()), (await page.locator('#routes .r').first().innerText()).replace(/\s+/g, ' ').slice(0, 140));
+  await page.click('#bGo');
+  await page.clock.runFor(500);
+  log = await page.evaluate(() => window.__log);
+  const navW = log.watchers[log.watchers.length - 1];
+  ok('al navegar pide GPS en segundo plano', !!navW.opt.backgroundMessage && log.removed.includes('w1'), JSON.stringify(navW.opt));
+  ok('habla con la voz nativa elegida', log.spoken.length > 0 && /^Vamos/.test(log.spoken[0].text) && log.spoken[0].voice === 'com.apple.voice.enhanced.es-MX.Paulina', log.spoken[0] && log.spoken[0].text);
+
+  // recorrer la ruta a ~18 km/h; esperar 32 s en el semáforo
+  for (let i = 0; i < PTS.length; i++) {
+    await page.clock.runFor(8000);
+    await send(PTS[i]);
+    if (i === sigIdx) for (let k = 0; k < 8; k++) { await page.clock.runFor(4000); await send(PTS[i], 0); }
+  }
+  await page.clock.runFor(4000); await send(END, 0);
+  await page.clock.runFor(4000);
+  log = await page.evaluate(() => window.__log);
+  const texts = log.spoken.map(s => s.text);
+  ok('avisa el semáforo', texts.some(t => /Semáforo adelante/.test(t)));
+  ok('avisa el giro a la izquierda', texts.some(t => /izquierda/i.test(t)));
+  ok('avisa fin de ciclovía', texts.some(t => /Termina la ciclovía|termina la ciclovía/.test(t)));
+  ok('anuncia llegada', texts.some(t => /Has llegado/.test(t)));
+  ok('vuelve a GPS sin segundo plano al terminar', !log.watchers[log.watchers.length - 1].opt.backgroundMessage);
+  ok('muestra resumen', await page.locator('#sumSheet').isVisible(), await page.locator('#sumNote').innerText());
+  const prefs = await page.evaluate(() => window.__prefs);
+  const trips = JSON.parse(prefs.trips || '[]'), sigs = JSON.parse(prefs.sigs || '{}'), learn = JSON.parse(prefs.learn || '{}'), picks = JSON.parse(prefs.picks || '{}'), tod = JSON.parse(prefs.tod || '{}');
+  ok('guarda el viaje con origen y destino', trips.length === 1 && trips[0].fLat != null && trips[0].tLat != null, JSON.stringify(trips[0]));
+  const sv = Object.values(sigs)[0];
+  ok('aprende la espera de ESE semáforo (~32 s)', sv && sv.n === 1 && sv.s >= 24 && sv.s <= 44, JSON.stringify(sigs));
+  ok('aprende velocidad en ciclovía y pista', learn.bike && learn.bike.cy.m > 1000 && learn.bike.st.m > 200, JSON.stringify(learn.bike));
+  ok('registra la ruta elegida', Object.values(picks).reduce((a, b) => a + b, 0) === 1, JSON.stringify(picks));
+  ok('registra factor de hora punta mañana', tod['bike:am'] && tod['bike:am'].n === 1, JSON.stringify(tod));
+  ok('copia automática en Documentos', log.files.some(f => f.directory === 'DOCUMENTS' && /respaldo/.test(f.path)));
+
+  await page.click('#sumOk');
+  // repetir el mismo trayecto: muestra tu promedio
+  await page.click('[data-fav="ida"]');
+  await page.waitForSelector('#bGo');
+  await page.clock.runFor(500);
+  ok('muestra "tu promedio en este trayecto"', /Tu promedio en este trayecto/.test(await page.locator('#routes').innerText()));
+  // probar voz → abreviatura
+  await page.click('#bTestVoice');
+  log = await page.evaluate(() => window.__log);
+  ok('lee "Av." como "avenida"', /avenida La Marina/.test(log.spoken[log.spoken.length - 1].text), log.spoken[log.spoken.length - 1].text);
+  // exportar copia
+  await page.click('#bExport');
+  await page.clock.runFor(200);
+  log = await page.evaluate(() => window.__log);
+  const exp = log.files.find(f => f.directory === 'CACHE');
+  ok('exporta copia y abre compartir', !!exp && log.shares.length === 1 && JSON.parse(exp.data).data.trips.length === 1);
+  // scooter Grin Smax
+  await page.click('[data-veh="scooter"]');
+  await page.click('[data-sco="grin"]');
+  await page.waitForSelector('#bCmp');
+  const rsub = await page.locator('#routes .r').first().innerText();
+  ok('Grin: muestra batería por ruta', /% de batería/.test(rsub), rsub.replace(/\s+/g, ' ').slice(0, 160));
+  await page.click('#bCmp');
+  const grinRow = await page.locator('#cmpTable tr.me').innerText();
+  ok('Grin en la tabla con consumo real y alquiler', /Grin Smax/.test(grinRow) && /18,4 Wh\/km/.test(grinRow) && /219,90\/mes/.test(grinRow), grinRow.replace(/\s+/g, ' '));
+  await page.click('#cmpOk');
+
+  // grabar un viaje sin navegar
+  await page.click('[data-veh="bike"]');
+  const brReqs = []; page.on('request', r => { if (/brouter\.de\/brouter\?/.test(r.url())) brReqs.push(r.url()); });
+  const before = JSON.parse((await page.evaluate(() => window.__prefs)).learn);
+  await page.clock.runFor(60000); await send(PTS[0], 0);   // ya estás en el punto de partida
+  await page.click('#bRec');
+  await page.clock.runFor(300);
+  log = await page.evaluate(() => window.__log);
+  ok('grabar: GPS en segundo plano y pantalla de grabación', !!log.watchers[log.watchers.length - 1].opt.backgroundMessage && await page.locator('#ntop').isVisible() && /Grabando/.test(await page.locator('#nDist').innerText()));
+  const spokenBefore = log.spoken.length;
+  for (let i = 0; i < PTS.length; i++) {
+    await page.clock.runFor(8000); await send(PTS[i]);
+    if (i === sigIdx) for (let k = 0; k < 6; k++) { await page.clock.runFor(4000); await send(PTS[i], 0); }
+  }
+  ok('grabar: muestra distancia en vivo', /2,\d km/.test(await page.locator('#nSub').innerText()), await page.locator('#nSub').innerText());
+  log = await page.evaluate(() => window.__log);
+  ok('grabar: no habla (sin indicaciones)', log.spoken.length === spokenBefore);
+  await page.click('#bEnd');
+  await page.clock.runFor(1500);
+  await page.waitForFunction(() => /Aprendí|Sin conexión|tiempo y la distancia/.test(document.getElementById('sumNote').textContent), null, { timeout: 10000 });
+  const note = await page.locator('#sumNote').innerText();
+  ok('grabar: resumen con lo aprendido', /Aprendí de .*ciclovía.*semáforo/.test(note), note);
+  const p2 = await page.evaluate(() => window.__prefs);
+  const trips2 = JSON.parse(p2.trips), sigs2 = JSON.parse(p2.sigs), learn2 = JSON.parse(p2.learn);
+  ok('grabar: guarda el viaje', trips2.length === 2 && trips2[0].label === 'Grabado sin navegar' && trips2[0].fLat != null, JSON.stringify(trips2[0]));
+  ok('grabar: aprende ese semáforo otra vez (2 veces)', Object.values(sigs2)[0].n === 2, JSON.stringify(sigs2));
+  ok('grabar: suma metros de ciclovía', learn2.bike.cy.m > before.bike.cy.m + 1000, `${Math.round(before.bike.cy.m)} → ${Math.round(learn2.bike.cy.m)}`);
+  ok('grabar: rehace el camino con puntos de paso', brReqs.some(u => (decodeURIComponent(u).match(/\|/g) || []).length >= 3), decodeURIComponent(brReqs[brReqs.length - 1] || '').slice(0, 160));
+  ok('grabar: borra el borrador', p2.recDraft === 'null');
+  ok('grabar: vuelve a GPS normal', !(await page.evaluate(() => window.__log)).watchers.slice(-1)[0].opt.backgroundMessage);
+  ok('grabar: guarda tu camino', JSON.parse(p2.tracks || '[]').length === 1, (p2.tracks || '').slice(0, 120));
+  await page.click('#sumOk');
+  // planear el mismo trayecto → aparece "Tu ruta habitual"
+  await send(PTS[0], 0);
+  await page.click('[data-clr="from"]');
+  await page.fill('#to', 'fin');
+  await page.locator('#to').press('Enter');
+  await page.clock.runFor(800);
+  await page.click('#sug li >> nth=0');
+  await page.waitForSelector('#bGo', { timeout: 10000 }); await page.clock.runFor(300);
+  const rtxt = await page.locator('#routes').innerText();
+  console.log('DEBUG brouter reqs tras planear:', brReqs.slice(-6).map(u => (decodeURIComponent(u).match(/\|/g) || []).length + ':' + decodeURIComponent(u).slice(31, 90)).join('\n'));
+  ok('ruta habitual: aparece como opción recomendada', /Tu ruta habitual/.test(rtxt) && /Recomendada/.test(await page.locator('#routes .r').first().innerText()) && /Tu ruta habitual/.test(await page.locator('#routes .r').first().innerText()), rtxt.replace(/\s+/g, ' ').slice(0, 200));
+  await page.screenshot({ path: path.join(__dirname, 'capturas', 'native.png') });
+  ok('sin errores de JavaScript (app)', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+async function web(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: HOME[0], longitude: HOME[1] }, permissions: ['geolocation'] });
+  const page = await ctx.newPage();
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await mockNet(page);
+  await page.goto('file:///' + REPO + '/index.html');
+  await page.waitForTimeout(1500);
+  await page.click('[data-fav="ida"]');
+  await page.waitForSelector('#bGo', { timeout: 10000 });
+  await page.click('#bGo');
+  await page.waitForTimeout(800);
+  ok('web: navegación arranca', await page.locator('#ntop').isVisible());
+  for (const i of [3, 6, 9]) { await ctx.setGeolocation({ latitude: PTS[i][0], longitude: PTS[i][1] }); await page.waitForTimeout(400); }
+  await page.click('#bEnd');
+  ok('web: "modo música" visible', await page.locator('#bMusicMode').isVisible());
+  ok('web: sin errores de JavaScript', errors.length === 0, errors.join(' | '));
+  // importar la copia en la web (paso de la PWA a la app y viceversa)
+  await page.click('#sumOk').catch(() => {});
+  const backup = JSON.stringify({ app: 'CicloLima', v: 1, date: new Date().toISOString(), data: { trips: [{ to: 'X', time: 900, dist: 3000, date: 1, veh: 'bike' }], learn: { bike: { cy: { m: 5000, s: 1000 }, st: { m: 0, s: 0 }, walk: { m: 0, s: 0 }, sig: { n: 0, s: 0 } } } } });
+  page.once('dialog', dlg => dlg.accept());
+  await page.setInputFiles('#fImport', { name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(backup) });
+  await page.waitForTimeout(2000);
+  ok('web: restaurar copia', /18,0 km\/h/.test(await page.locator('#learnBox').innerText()), await page.locator('#learnBox').innerText());
+  await ctx.close();
+}
+
+(async () => {
+  const browser = await chromium.launch({ channel: 'msedge' });
+  try { await native(browser); } catch (e) { ok('prueba app terminó sin excepción', false, e.message); }
+  try { await web(browser); } catch (e) { ok('prueba web terminó sin excepción', false, e.message); }
+  await browser.close();
+  for (const r of results) console.log(r[0], '-', r[1], r[2] ? '  [' + String(r[2]).slice(0, 300) + ']' : '');
+  console.log(results.filter(r => r[0] !== 'OK ').length ? 'HAY FALLAS' : 'TODO OK');
+})();

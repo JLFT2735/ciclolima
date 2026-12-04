@@ -1,0 +1,120 @@
+# Historial del proyecto CicloLima (2–4 de diciembre de 2026)
+
+Resumen de la conversación con Claude Code en la PC de casa (Windows 11), para seguir trabajando en otra laptop.
+Léelo junto con `CLAUDE.md`, que tiene la referencia técnica completa y actualizada.
+
+> **Para Claude en la otra laptop:** responde siempre en **español**, con pasos simples y numerados. El usuario (Jose Luis, GitHub JLFT2735) no es programador, usa iPhone y quiere que todo se **pruebe antes de entregarlo**. Las contraseñas de Apple y GitHub las escribe él; nunca se las pidas.
+
+---
+
+## 1. Qué se pidió
+
+1. Convertir la web app CicloLima (PWA en GitHub Pages) en una **app de iPhone de verdad, gratis**, que funcione **con la pantalla bloqueada y audífonos** (GPS y voz en segundo plano). Sin pagar los 99 USD de Apple.
+2. **Mejorar la voz** del locutor.
+3. Que **aprenda de cada viaje** (velocidad, tiempos promedio, semáforos…): mientras más se use, más personalizada.
+4. Después, durante la conversación:
+   - Agregar el scooter **Grin Smax**.
+   - Corregir el mapa: las ciclovías "salían volando", fuera de las calles.
+   - Un botón para **grabar un viaje sin navegar** y que aprenda igual, más otros usos de esas grabaciones.
+   - Que **lo aprendido no se pierda** al reinstalar cada 7 días.
+   - Que la reinstalación semanal sea **lo más rápida posible**.
+
+## 2. Qué se hizo (en orden)
+
+### a) App iPhone con Capacitor 9
+- El mismo `index.html` sirve para la web y para la app; detecta `NATIVE`.
+- **GitHub Actions** (`.github/workflows/ios.yml`, Mac en la nube, gratis en repo público) compila un `.ipa` sin firmar y lo publica en **Releases → tag `app`**: https://github.com/JLFT2735/ciclolima/releases/tag/app
+- El proyecto `ios/` **no se sube**: se genera en cada compilación (`npx cap add ios` + `scripts/ios-setup.sh`, que pone los permisos, el segundo plano location+audio y el ícono).
+- Plugins: `@capacitor-community/background-geolocation` (GPS en segundo plano), `@capacitor/preferences`, `filesystem`, `share`, y un **plugin de voz propio en Swift** (`native/ciclolima-voz`).
+- Por qué un plugin de voz propio: `@capacitor-community/text-to-speech` v8 ignora la opción `category` y no configura la sesión de audio. El propio usa `.playback` + `.voicePrompt` + `duckOthers`, así **baja la música mientras habla** y luego la devuelve.
+
+### b) Voz mejorada
+- Elige sola la mejor voz en español instalada (Premium > Mejorada > Básica; evita las voces "Eloquence").
+- Selector de locutor y de velocidad (Pausada / Normal / Rápida).
+- Cola de frases, para que no se corten entre sí.
+- Lee abreviaturas: "Av." → avenida, "Jr." → jirón, "Psje." → pasaje…
+- Aviso "vas bien" cada ~4 min en tramos largos sin giros.
+- Apple **no deja usar la voz de Siri** en otras apps. Al usuario se le recomendó descargar *Paulina (Mejorada)* en Ajustes → Accesibilidad → Contenido leído → Voces.
+
+### c) Aprendizaje personalizado
+- Velocidad real por tipo de tramo (ciclovía / pista / a pie). Lo reciente pesa más.
+- Espera en **cada semáforo** por separado (`sigs`).
+- Factor por **franja horaria** (punta mañana / día / punta tarde / noche, fin de semana aparte) (`tod`).
+- **Promedio por trayecto** ("Tu promedio en este trayecto: 31 min · mejor 27").
+- Tipo de ruta preferida ("Tu preferida") y destinos ⭐ frecuentes.
+
+### d) Datos que no se pierden
+- Se guarda en localStorage **y** en Preferences (almacenamiento nativo del iPhone).
+- Copia automática en Archivos → En mi iPhone → CicloLima después de cada viaje.
+- Botón **Guardar copia / Restaurar** (JSON). Sirve para iCloud Drive y para pasar los datos de la web a la app.
+
+### e) Instalación en el iPhone (2 de diciembre)
+- En la PC se instalaron con winget: Git, Node.js 26, iTunes y Sideloadly. Sideloadly se bajó de sideloadly.io porque el hash de winget estaba desactualizado; su instalador no tiene firma digital.
+- Problema "no device detected": faltaba **Apple Mobile Device Support** → `winget install Apple.AppleMobileDeviceSupport`.
+- Primera compilación fallida: Capacitor 9 exige **Node 24** en el workflow. Corregido.
+- Sideloadly le agrega el team ID al identificador: el bundle real es `pe.ciclolima.app.J8FK4K32PH`. Con el mismo Apple ID **siempre es igual**, así que reinstalar encima **conserva los datos**.
+- La app funcionó en el iPhone.
+
+### f) Mapa corregido + Grin Smax (3 de diciembre)
+- **Las ciclovías "volaban"** porque el mapa base de **Esri tiene las calles de Lima desplazadas** respecto a OpenStreetMap, que es de donde salen las ciclovías y las rutas. Se cambió a **OpenStreetMap estándar** con filtro CSS gris (claro / invertido en oscuro), con respaldo `tile.openstreetmap.fr/osmfr`. CARTO no sirve porque ahora pide API key.
+- **Grin Smax** (datos oficiales de grinlatam.com/alquiler): 36 V / 15,3 Ah ≈ 551 Wh, 25–35 km declarados por Grin (se usa 30 km como autonomía real, `real:true`), alquiler desde S/ 219,90 al mes. La misma página también dice "desde S/ 329,90"; está pendiente que el usuario confirme cuánto paga.
+
+### g) Grabar viaje sin navegar + "Tu ruta habitual" (3 de diciembre)
+- Botón **● Grabar viaje sin navegar**: graba en silencio, también con la pantalla bloqueada. Al terminar, BRouter reconstruye las calles con hasta 20 puntos de paso y la app "reproduce" el viaje con el mismo aprendizaje de la navegación.
+- Si iOS cierra la app a mitad de la grabación, se recupera del borrador (`recDraft`).
+- El camino queda guardado (`tracks`). Al planear el mismo trayecto aparece **"Tu ruta habitual"**, con indicaciones y prioridad en la recomendación.
+- Script de reinstalación rápida `scripts/reinstalar-iphone.ps1` y acceso directo **"Reinstalar CicloLima"** en el escritorio de la PC de casa.
+
+### h) Preguntas que se respondieron
+- **¿Se pierde lo aprendido al reinstalar?** No, si se instala **encima**, sin borrar la app, y con el **mismo Apple ID**. Tampoco se pierde si pasa la fecha de vencimiento.
+- **¿Por qué cada 7 días?** El certificado de un Apple ID gratis dura 7 días; es una regla de Apple. Con la cuenta de desarrollador (99 USD al año) dura un año.
+- **¿Se puede "hackear"?**
+  - Opciones seguras: Auto refresh de Sideloadly (solo por WiFi, con la PC prendida) o **SideStore** (renueva desde el iPhone, también por datos móviles).
+  - TrollStore solo funciona hasta iOS 17.0.
+  - **No** se recomiendan los "certificados" pagados ni el jailbreak.
+
+## 3. Pendiente (lo último que quedó abierto)
+
+1. **SideStore**: el usuario preguntó por la renovación por datos móviles. Se le explicó SideStore y se le pidió **su versión de iOS** y conectar el iPhone para configurarlo. Todavía no respondió.
+2. **Aviso de vencimiento** (ofrecido, sin confirmar): mostrar en la app "Vence el martes 9 a las 11:35 p. m. · faltan 3 días", leyendo `embedded.mobileprovision` → `ExpirationDate` desde el plugin Swift, y enviar una notificación local un día antes (haría falta `@capacitor/local-notifications`).
+3. Probar en la calle y confirmar con el usuario: voz con la pantalla bloqueada, música que baja, grabación sin navegar.
+4. Confirmar el precio del Grin que paga el usuario.
+5. Versión 5 compilada (`cb92d4b`). Falta saber si el usuario ya la instaló.
+
+## 4. Preparar la otra laptop
+
+```powershell
+winget install Git.Git OpenJS.NodeJS.LTS      # luego cerrar y abrir VS Code
+git clone https://github.com/JLFT2735/ciclolima.git
+cd ciclolima
+npm ci
+node scripts/build-www.mjs
+```
+
+- **Subir cambios:** `git push` abre la ventana de inicio de sesión de GitHub la primera vez. Si Claude no puede mostrarla, el usuario ejecuta `git push` en el terminal de VS Code.
+- **Pruebas:**
+  1. `npm i --no-save playwright@1.49.1`
+  2. `node pruebas/test.js`: simula viajes completos en modo app (plugins falsos) y en modo web. Usa Microsoft Edge (`channel: 'msedge'`) para no descargar Chromium.
+  3. `node pruebas/shots.js`: capturas reales del mapa.
+- **Para instalar en el iPhone desde esta laptop:** iTunes (la versión de la web de Apple), `winget install Apple.AppleMobileDeviceSupport` y Sideloadly (sideloadly.io). Usar **el mismo Apple ID** para que se conserven los datos. El script `scripts/reinstalar-iphone.ps1` funciona igual: crear un acceso directo apuntando a la nueva ruta del repo.
+- **No consultar la API de GitHub en bucle** (sin token el límite es 60 por hora). Para esperar una compilación, revisar la página de Releases: el título dice "versión N".
+
+## 5. Memoria de Claude (de la PC de casa)
+
+Estas notas estaban en la memoria local de Claude Code. En la otra laptop no existen hasta que se vuelvan a guardar:
+
+- **Usuario:** español siempre (lo pidió explícitamente); pasos simples; probar antes de entregar; acepta que se le instalen herramientas con winget; las credenciales las escribe él.
+- **Reinstalar CicloLima** (cuando diga "reinstala CicloLima" o que la app no abre):
+  1. Ejecutar `scripts/reinstalar-iphone.ps1`.
+  2. El usuario arrastra el `.ipa` a Sideloadly y presiona Start.
+  3. Recordarle que **no borre la app** antes de reinstalar.
+- **Problemas ya resueltos:** "no device detected" → Apple Mobile Device Support; el winget de Sideloadly falla por el hash → bajarlo de la web.
+
+## 6. Commits principales
+
+| Commit | Qué |
+|---|---|
+| `94ca061` | App iPhone con Capacitor, GPS y voz en segundo plano, voz y aprendizaje mejorados |
+| `2a4110c`, `9b9afb4` | Workflow: el error sale como anotación; Node 24 |
+| `09b5ff7` | Mapa OpenStreetMap (Esri estaba desplazado) + Grin Smax |
+| `cb92d4b` | Grabar viaje sin navegar, "Tu ruta habitual", script de reinstalación |
