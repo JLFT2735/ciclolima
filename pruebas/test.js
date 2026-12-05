@@ -305,6 +305,31 @@ async function native(browser) {
   await ctx.close();
 }
 
+// un servidor lento (8 s) no debe frenar la búsqueda: las rutas salen en ~1,5 s y se ve "buscando más opciones"
+async function slow(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: HOME[0], longitude: HOME[1] }, permissions: ['geolocation'] });
+  const page = await ctx.newPage();
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await mockNet(page);
+  await page.route(/brouter\.de\/brouter\?.*profile=trekking/, async r => { await new Promise(res => setTimeout(res, 8000)); r.fulfill({ json: brouterJson, headers: { 'access-control-allow-origin': '*' } }).catch(() => {}); });
+  await page.route(/overpass-api\.de|maps\.mail\.ru|overpass\.kumi/, async r => { await new Promise(res => setTimeout(res, 8000)); r.fulfill({ json: { elements: [] } }).catch(() => {}); });
+  await page.goto('file:///' + REPO + '/index.html');
+  await page.waitForTimeout(1500);
+  const t0 = Date.now();
+  await page.click('[data-fav="ida"]');
+  const sk = await page.locator('#routes .sk').count();
+  await page.waitForSelector('#bGo', { timeout: 10000 });
+  const ms = Date.now() - t0;
+  ok('rápido: muestra rutas sin esperar al servidor lento', ms < 1500, ms + ' ms');
+  ok('rápido: muestra "buscando más opciones" mientras llega el lento', await page.locator('#routes .more').isVisible());
+  await page.waitForTimeout(1200);
+  ok('globo con el tiempo de la ruta en el mapa', await page.locator('.rtip.on').count() === 1, await page.locator('.rtip').count() + ' globos');
+  await page.waitForSelector('#routes .more', { state: 'detached', timeout: 12000 }).catch(() => {});
+  ok('rápido: al llegar todas, quita "buscando más opciones"', await page.locator('#routes .more').count() === 0);
+  ok('rápido: sin errores de JavaScript', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
 async function web(browser) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: HOME[0], longitude: HOME[1] }, permissions: ['geolocation'] });
   const page = await ctx.newPage();
@@ -338,6 +363,7 @@ async function web(browser) {
   const browser = await chromium.launch({ channel: 'msedge' });
   try { await native(browser); } catch (e) { ok('prueba app terminó sin excepción', false, e.message); }
   try { await web(browser); } catch (e) { ok('prueba web terminó sin excepción', false, e.message); }
+  try { await slow(browser); } catch (e) { ok('prueba servidor lento terminó sin excepción', false, e.message); }
   await browser.close();
   for (const r of results) console.log(r[0], '-', r[1], r[2] ? '  [' + String(r[2]).slice(0, 300) + ']' : '');
   console.log(results.filter(r => r[0] !== 'OK ').length ? 'HAY FALLAS' : 'TODO OK');

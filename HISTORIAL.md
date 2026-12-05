@@ -166,3 +166,7 @@ Estas notas estaban en la memoria local de Claude Code. En la otra laptop no exi
 - El usuario sintió el panel sobrecargado (locutor, ciclovías cerca, registros…). Todo eso pasó a una pantalla **Ajustes** (botón en la esquina superior izquierda) con secciones: Voz y sonido, Vehículo y rutas, Mis viajes, Ciclovías cerca de ti, Registros, Copia de seguridad, ProBike, y una tarjeta "Lo que aprendí de ti".
 - Panel principal más limpio + fila **Recientes** para volver a un destino con un toque.
 - Interruptores tipo iPhone, subpáginas que deslizan (gesto para volver), botones que se hunden al tocar, rutas que aparecen con animación.
+
+## m) Búsqueda de rutas más rápida y cámara como Google Maps (5-dic-2026)
+- "Se demora mucho": medido, BRouter/OSRM responden en 1–1,5 s pero la app esperaba al más lento y hasta 4 s más a las ciclovías de Overpass. Ahora las rutas salen apenas llegan (~1 s) y las demás se suman.
+- Video de Google Maps: al elegir destino la cámara vuela y encuadra toda la ruta, con globos de tiempo. Implementado con `flyToBounds`, globos tocables, pin que cae y tarjetas de carga.
