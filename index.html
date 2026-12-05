@@ -124,7 +124,7 @@ button{cursor:pointer}
 .nfab{position:fixed;left:12px;z-index:1001;display:none;border:0;border-radius:50%;width:46px;height:46px;font-size:21px;place-items:center}
 .nfab.off{opacity:.55}
 /* mapa que gira con tu rumbo: el contenedor es un cuadrado del tamaño de la diagonal, centrado en la pantalla */
-#map.rot{inset:auto;left:var(--rl);top:var(--rt);width:var(--rd);height:var(--rd);transition:transform .5s linear}
+#map.rot{inset:auto;left:var(--rl);top:var(--rt);width:var(--rd);height:var(--rd);transition:transform .45s cubic-bezier(.25,.1,.25,1);will-change:transform}
 #map.rot .leaflet-control-container{display:none}
 /* resumen del viaje: consejo y batería */
 .tip{background:var(--solid);border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:15px;line-height:1.4}
@@ -138,7 +138,8 @@ button{cursor:pointer}
 .me .halo{position:absolute;left:50%;top:50%;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;background:conic-gradient(from -30deg,rgba(0,122,255,.35),rgba(0,122,255,0) 60deg,rgba(0,122,255,0) 300deg,rgba(0,122,255,.35));opacity:0;transition:opacity .3s}
 .me.hd .halo{opacity:1}
 .me .d{position:absolute;inset:0;border-radius:50%;background:#007aff;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.35)}
-.me .ar{display:none;position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px}
+.me .ar{display:none;position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;transition:transform .45s cubic-bezier(.25,.1,.25,1)}
+.me .halo{transition:opacity .3s,transform .45s cubic-bezier(.25,.1,.25,1)}
 .me.nav .d,.me.nav .halo{display:none}.me.nav .ar{display:block}
 .nd{width:18px;height:18px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);display:grid;place-items:center;font:700 11px system-ui;color:#fff}
 .nd.dg{background:#ff3b30;font-size:10px}.sv{color:var(--blue);font-weight:600;font-size:14px;text-decoration:none}
@@ -174,6 +175,77 @@ button{cursor:pointer}
 #pb iframe{border:0;width:100%;height:calc(100% - 52px - env(safe-area-inset-top))}
 .toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);z-index:3000;padding:10px 16px;border-radius:20px;font-size:14px;display:none;max-width:90vw;white-space:nowrap}
 
+
+/* ===== Rediseño (dic. 2026): jerarquía clara, íconos propios, modo oscuro con capas, navegación legible al sol ===== */
+@media(prefers-color-scheme:dark){:root{--solid:#2c2c2e;--card:rgba(22,22,24,.9)}}
+#panel{border-radius:20px 20px 0 0}
+.group,.rec,.tip,.stats div,.batt label{border-radius:14px}
+.label{font-size:13px;font-weight:600;color:var(--ink2);letter-spacing:.2px;margin:18px 6px 8px}
+/* favoritos: círculos de color con íconos de línea */
+.favs{gap:4px;justify-content:space-between}
+.fav{width:76px}
+.fav .fi{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:0;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.fi.home{background:linear-gradient(160deg,#4aa3ff,#007aff)}.fi.work{background:linear-gradient(160deg,#c08a5b,#9a6436)}
+.fi.ida{background:linear-gradient(160deg,#4cd964,#28a745)}.fi.vuelta{background:linear-gradient(160deg,#b77cf0,#8e44d6)}
+.fav small{font-size:13px;font-weight:500}
+/* grabar: fila con ícono, texto y flecha */
+.rec{flex-direction:row;align-items:center;gap:12px;padding:12px 12px 12px 14px}
+.rec .ri{width:36px;height:36px;border-radius:50%;background:rgba(255,59,48,.14);display:grid;place-items:center;flex:none}
+.rec .ri i{width:14px;height:14px;border-radius:50%;background:var(--red);display:block;box-shadow:0 0 0 3px rgba(255,59,48,.25)}
+.rec .rt2{flex:1;display:flex;flex-direction:column;gap:1px}
+.rec .chev{color:var(--ink3);flex:none}
+/* planificando: lo importante son las rutas y el botón Ir */
+body.planning #favs{display:none}
+body.planning #bRec{padding:7px 12px;margin-bottom:12px}body.planning #bRec small,body.planning #bRec .chev{display:none}
+body.planning #bRec .ri{width:26px;height:26px}body.planning #bRec .ri i{width:10px;height:10px}body.planning #bRec .rt2 span{font-size:15px}
+.routes{border:0}
+.routes .r{padding:14px 16px}
+.routes .r.on{background:transparent;box-shadow:inset 4px 0 0 var(--blue)}
+.rt{font-size:26px;font-weight:700;letter-spacing:-.5px}
+.tag{padding:2px 8px;border-radius:7px;background:rgba(0,122,255,.12);font-size:12px}
+.tag.g{background:rgba(52,199,89,.15)}
+.strip{height:7px;border-radius:4px}
+#bGo{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom));z-index:3;display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;border-radius:16px;font-size:19px;font-weight:700;box-shadow:0 8px 24px rgba(40,167,69,.35);margin-top:14px}
+#bGo small{font-size:15px;font-weight:500;opacity:.9}
+/* navegación: tarjeta de giro grande, del color del tramo (verde ciclovía, ámbar pista, morado a pie) */
+#ntop{border-radius:22px;padding:16px 18px;transition:background .4s}
+#ntop[data-lane="cy"]{background:rgba(18,110,58,.96)}
+#ntop[data-lane="st"]{background:rgba(150,82,0,.96)}
+#ntop[data-lane="walk"]{background:rgba(98,42,140,.96)}
+#turn,#turn svg{width:60px;height:60px}
+#nDist{font-size:42px;font-weight:700;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+#nText{font-size:20px;font-weight:600;margin-top:4px}
+#nThen{border-top-color:rgba(255,255,255,.25);color:rgba(255,255,255,.85)}
+#lane{font-size:13px;padding:6px 12px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+#nbot{border-radius:22px;padding:12px 12px 12px 20px}
+#nEta{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#nEta small{font-size:16px;font-weight:600;color:var(--ink2)}
+#nSub{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+#nbot .icon-btn{color:var(--ink)}
+#bMute.off{color:var(--red)}
+#bEnd{height:48px;border-radius:24px;padding:0 20px;font-size:16px}
+.nfab{color:var(--ink)}
+.nfab svg{width:24px;height:24px}
+/* velocímetro (útil en scooter: el Grin a veces no muestra la velocidad) */
+#nSpeed{position:fixed;left:12px;z-index:1001;display:none;width:64px;height:64px;border-radius:50%;place-items:center;align-content:center;gap:0;text-align:center}
+#nSpeed b{display:block;font-size:24px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+#nSpeed small{display:block;font-size:10px;color:var(--ink2);font-weight:600;margin-top:1px}
+/* hojas: batería grande y rayitas en una fila */
+.modal .box{border-radius:20px 20px 0 0;padding-top:22px}
+.modal .box::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:var(--ink3);opacity:.5;margin:-12px auto 14px}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield}
+.bigpct{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:4px;background:var(--solid);border-radius:16px;padding:14px 14px 10px;margin:0 0 14px}
+.bigpct input{width:120px;text-align:right;font-size:48px;font-weight:700;border:0;background:none;outline:none;padding:0;font-variant-numeric:tabular-nums}
+.bigpct span{font-size:28px;font-weight:600;color:var(--ink2)}
+.bigpct small{flex-basis:100%;text-align:center;font-size:13px;color:var(--ink2)}
+.bars{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:0 0 16px}
+.bar{border:0;border-radius:12px;background:var(--solid);padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.bar i{display:flex;gap:2px;height:16px;align-items:stretch}
+.bar em{width:5px;border-radius:1.5px;background:var(--green)}.bar em.o{background:var(--fill)}
+.bar span{font-size:13px;font-weight:600;color:var(--ink2)}
+.bar.on{background:var(--blue)}.bar.on span{color:#fff}.bar.on em.o{background:rgba(255,255,255,.3)}.bar.on em{background:#fff}
+.stats b{font-variant-numeric:tabular-nums}
 @media(min-width:900px){
   #panel{left:12px;top:12px;bottom:12px;right:auto;width:400px;height:auto!important;border-radius:14px}
   .grab{display:none}#phead{padding-top:16px}
@@ -201,12 +273,13 @@ button{cursor:pointer}
 </div>
 <div id="lane"></div>
 <button id="bRecenter" class="glass">Recentrar</button>
-<button id="bRot" class="glass nfab" aria-label="Girar el mapa con tu rumbo">🧭</button>
-<button id="bMark" class="glass nfab" aria-label="Marcar un problema aquí">🚩</button>
+<button id="bRot" class="glass nfab" aria-label="Girar el mapa con tu rumbo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 5.5l2.6 6.5H9.4z" fill="#ff3b30" stroke="none"/><path d="M12 18.5 9.4 12h5.2z" fill="currentColor" stroke="none"/></svg></button>
+<button id="bMark" class="glass nfab" aria-label="Marcar un problema aquí"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4.5h11l-2 4 2 4H5" fill="#ff3b30" stroke="#ff3b30"/></svg></button>
+<div id="nSpeed" class="glass" aria-label="Velocidad"><b>0</b><small>km/h</small></div>
 <div id="nbot" class="glass">
   <div class="eta"><div id="nEta">—</div><div id="nSub">—</div></div>
-  <a class="icon-btn" id="bMusicNav" href="music://" aria-label="Abrir Apple Music" style="text-decoration:none">♪</a>
-  <button class="icon-btn" id="bMute" aria-label="Silenciar voz">🔊</button>
+  <a class="icon-btn" id="bMusicNav" href="music://" aria-label="Abrir Apple Music" style="text-decoration:none"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></a>
+  <button class="icon-btn" id="bMute" aria-label="Silenciar voz"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
   <button id="bEnd">Finalizar</button>
 </div>
 
@@ -220,13 +293,13 @@ button{cursor:pointer}
   <ul class="sug" id="sug" hidden></ul>
 
   <div class="favs" id="favs">
-    <button class="fav" data-fav="home"><span>🏠</span><small>Casa</small></button>
-    <button class="fav" data-fav="work"><span>💼</span><small>Trabajo</small></button>
-    <button class="fav" data-fav="ida"><span>→</span><small>Ida</small></button>
-    <button class="fav" data-fav="vuelta"><span>←</span><small>Vuelta</small></button>
+    <button class="fav" data-fav="home"><span class="fi home"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h5v-6h3v6h5V10"/></svg></span><small>Casa</small></button>
+    <button class="fav" data-fav="work"><span class="fi work"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12" rx="2.5"/><path d="M8.5 7.5V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.5M3 13h18"/></svg></span><small>Trabajo</small></button>
+    <button class="fav" data-fav="ida"><span class="fi ida"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><small>Ida</small></button>
+    <button class="fav" data-fav="vuelta"><span class="fi vuelta"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></span><small>Vuelta</small></button>
   </div>
 
-  <button class="rec" id="bRec"><span><i>●</i> Grabar viaje sin navegar</span><small>Para rutas que ya conoces: graba en silencio y aprende de tu viaje</small></button>
+  <button class="rec" id="bRec"><b class="ri"><i></i></b><span class="rt2"><span>Grabar viaje sin navegar</span><small>Para rutas que ya conoces: graba en silencio y aprende</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="18" height="18" class="chev"><path d="M9 6l6 6-6 6"/></svg></button>
 
   <div id="err" class="err" hidden></div>
   <div id="routes"></div>
@@ -304,11 +377,11 @@ button{cursor:pointer}
 </div></div>
 
 <div class="modal" id="battSheet"><div class="box">
-  <h2>🔋 ¿Cuánta batería tiene?</h2>
+  <h2>¿Cuánta batería tiene?</h2>
   <p class="muted" id="bsNote" style="margin:-6px 0 12px"></p>
-  <div class="batt"><label>Lo que marca el scooter o la app de Grin<br><input id="bsPct" type="number" inputmode="numeric" min="1" max="100" placeholder="—"> %</label></div>
-  <p class="muted" style="margin:0 0 6px">¿Solo ves rayitas? Toca cuántas hay:</p>
-  <div class="chips" id="bsBars" style="padding:0 0 12px"></div>
+  <label class="bigpct"><input id="bsPct" type="number" inputmode="numeric" min="1" max="100" placeholder="—"><span>%</span><small>Lo que marca el scooter o la app de Grin</small></label>
+  <p class="muted" style="margin:0 2px 8px">¿Solo ves rayitas? Toca cuántas hay:</p>
+  <div class="bars" id="bsBars"></div>
   <button class="go" id="bsGo" style="background:var(--blue)">Empezar</button>
   <button class="lnk" id="bsSkip" style="width:100%;margin-top:6px">Saltar (usar la estimada)</button>
 </div></div>
@@ -646,9 +719,9 @@ function askBatt(next){
   bsNext=next;bsBar=null;
   const b=battEst();
   $('bsNote').textContent=b?`Estimada: ${Math.round(b.pct)}% (según tus viajes desde el último dato). Escríbela si la ves: así la app aprende cuánto gasta tu scooter.`:'Escríbela para saber con cuánta batería llegas. Con cada dato la app aprende cuánto gasta tu scooter.';
-  $('bsPct').value='';$('bsPct').placeholder=b?'≈'+Math.round(b.pct):'—';
-  $('bsBars').innerHTML=BARS.map(([n])=>`<button class="chip" data-bars="${n}">${'▮'.repeat(n)} ${n}</button>`).join('');
-  $('bsSkip').style.display=b?'':'none';
+  $('bsPct').value='';$('bsPct').placeholder=b?'≈'+Math.round(b.pct):'0';
+  $('bsBars').innerHTML=BARS.slice().sort((a,b)=>a[0]-b[0]).map(([n])=>`<button class="bar" data-bars="${n}" aria-label="${n} rayitas"><i>${'<em></em>'.repeat(n)}${'<em class="o"></em>'.repeat(5-n)}</i><span>${n}</span></button>`).join('');
+  $('bsSkip').textContent=b?`Saltar (usar la estimada: ${Math.round(b.pct)}%)`:'Empezar sin batería';
   $('battSheet').style.display='flex';
 }
 $('bsBars').onclick=e=>{const n=+e.target.closest('[data-bars]')?.dataset.bars;if(!n)return;bsBar=n;$('bsPct').value='';
@@ -1027,9 +1100,9 @@ function scoreRoutes(list){
   const P=prioNow(),pt=picksTotal();
   list.forEach(r=>{r.min=estMin(r)+Math.round((r.extra||0)/60)});
   const tmin=Math.min(...list.map(r=>r.min));
-  list.forEach(r=>{r.score=P.cy*(r.cyc??0.15)-Math.max(0,r.min/tmin-1)*P.t-(r.stepsM>0?2:0)-(r.stepsM==null?0.3:0)-(r.walkM||0)/r.len*1.5-(r.dangerM>0?0.25:0)+(pt>=3?0.2*(picks[r.label]||0)/pt:0)+(r.habit?0.25:0)});
+  list.forEach(r=>{r.score=P.cy*(r.cyc??0.15)-Math.max(0,r.min/tmin-1)*P.t-(r.stepsM>0?2:0)-(r.stepsM==null?(r.runs?0.1:0.3):0)-(r.walkM||0)/r.len*1.5-(r.dangerM>0?0.25:0)+(pt>=3?0.2*(picks[r.label]||0)/pt:0)+(r.habit?0.25:0)});
 }
-function clearRoutes(){routes=[];route=null;altGroup.clearLayers();segGroup.clearLayers();nodeGroup.clearLayers();plainLine.setLatLngs([]);casing.setLatLngs([]);doneLine.setLatLngs([]);$('routes').innerHTML=''}
+function clearRoutes(){document.body.classList.remove('planning');routes=[];route=null;altGroup.clearLayers();segGroup.clearLayers();nodeGroup.clearLayers();plainLine.setLatLngs([]);casing.setLatLngs([]);doneLine.setLatLngs([]);$('routes').innerHTML=''}
 function strip(r){
   if(!r.runs)return '';
   return '<div class="strip">'+r.runs.map(x=>`<i class="${x.t}" style="flex:${Math.max(x.to-x.from,1).toFixed(0)}"></i>`).join('')+'</div>';
@@ -1050,7 +1123,8 @@ function renderRoutes(){
       ${vehicle==='scooter'?(()=>{const e=energy(r,scoNow());return `<div class="rsub"><span>🔋 ${e.pct.toFixed(0)}% de batería${e.learned?' (según tus viajes)':''}</span>${battNowPct()!=null?`<span style="font-weight:600;color:${battNowPct()-e.pct<10?'var(--red)':'var(--green)'}">llegas con ~${Math.max(0,Math.round(battNowPct()-e.pct))}%${battEst().real?'':' (estimado)'}</span>`:''}<span>${Math.round(e.wh)} Wh</span><span>${soles(e.cost)}</span><span>${e.trips>=2?Math.floor(e.trips/2)+' idas y vueltas por carga':'⚠ no alcanza ida y vuelta'}</span></div>`})():''}
       ${r.walkM>15||r.dangerM>0?`<div class="rsub">${r.walkM>15?`<span><i class="sw walk"></i>${fmt(r.walkM)} a pie (bájate)</span>`:''}${r.dangerM>0?'<span style="color:var(--red);font-weight:600">⚠ Pasa por rampa o vía rápida</span>':''}</div>`:''}
       ${r.nodes?`<div class="rsub"><span>🚦 ${r.nodes.filter(x=>x.kind==='signal').length} semáforos</span><span>⚠ ${r.nodes.filter(x=>x.kind==='unc').length} cruces sin semáforo</span>${r.stepsM>0?'<span style="color:var(--red);font-weight:600">Tiene gradas</span>':'<span style="color:var(--green)">Sin gradas</span>'}${r.bridgeM>0?'<span>Puente peatonal</span>':''}</div>`:'<div class="rsub">Puede incluir puentes peatonales con gradas</div>'}
-    </button>`}).join('')+'</div>'+(vehicle==='scooter'?`<div class="batt" style="margin:10px 0 0"><label>🔋 Batería del scooter ahora${battEst()&&!battEst().real?` · estimada <b>${battNowPct()}%</b>`:''}<br><input id="battNow" type="number" inputmode="numeric" min="1" max="100" placeholder="${battEst()&&!battEst().real?'¿cuánto marca?':'—'}" value="${battEst()&&battEst().real&&battEst().age<1800000?battNowPct():''}"> %</label></div><p class="muted" style="margin:4px 2px 0;font-size:13px">Escríbela cuando la veas (en el scooter o en la app de Grin): con cada dato la estimación se vuelve más exacta.</p><button class="lnk" id="bCmp">Comparar scooters en esta ruta ›</button>`:'')+'<button class="go" id="bGo">Ir</button>';
+    </button>`}).join('')+'</div>'+(vehicle==='scooter'?`<div class="batt" style="margin:10px 0 0"><label>🔋 Batería del scooter ahora${battEst()&&!battEst().real?` · estimada <b>${battNowPct()}%</b>`:''}<br><input id="battNow" type="number" inputmode="numeric" min="1" max="100" placeholder="${battEst()&&!battEst().real?'¿cuánto marca?':'—'}" value="${battEst()&&battEst().real&&battEst().age<1800000?battNowPct():''}"> %</label></div><p class="muted" style="margin:4px 2px 0;font-size:13px">Escríbela cuando la veas (en el scooter o en la app de Grin): con cada dato la estimación se vuelve más exacta.</p><button class="lnk" id="bCmp">Comparar scooters en esta ruta ›</button>`:'')+`<button class="go" id="bGo"><span>Ir</span><small>${routes[sel]?fmtMin(routes[sel].min)+' · '+fmt(routes[sel].len):''}</small></button>`;
+  document.body.classList.toggle('planning',routes.length>0);
   $('bGo').onclick=()=>askBatt(startNav);
   if($('battNow'))$('battNow').onchange=e=>{const v=+e.target.value;if(!(v>0&&v<=100))return;if(battRead(v))toast('🔋 Aprendí cuánto gasta tu scooter',2500);renderSettings();renderRoutes()};
   if($('bCmp'))$('bCmp').onclick=openCompare;
@@ -1204,34 +1278,42 @@ $('bTestVoice').onclick=()=>{unlockAudio();if(!NATIVE&&!voices.length)loadVoices
   say('En cien metros, gira a la derecha en Av. La Marina. Termina la ciclovía.',{force:true,urgent:true});
   $('voiceMsg').textContent=hasEs?'¿Se escuchó?':'Instala una voz en español';
   if(!hasEs)toast('Ajustes → Accesibilidad → Contenido leído → Voces → Español',5000)};
-$('bMute').onclick=()=>{unlockAudio();muted=!muted;$('bMute').textContent=muted?'🔇':'🔊';if(!muted)say('Voz activada')};
+const SPK_ON='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>',SPK_OFF='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
+$('bMute').onclick=()=>{unlockAudio();muted=!muted;$('bMute').innerHTML=muted?SPK_OFF:SPK_ON;$('bMute').classList.toggle('off',muted);if(!muted)say('Voz activada')};
 
 /* ---------- ubicación en tiempo real ---------- */
 const meIcon=L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:`<div class="me" id="meEl"><div class="halo"></div><div class="d"></div><svg class="ar" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#fff" opacity=".95"/><path d="M20 7 L30 30 L20 25 L10 30 Z" fill="#007aff"/></svg></div>`});
 let meMarker=null,accCircle=null,shown=null,anim=null,heading=null,lastFix=null,watchId=null,firstFix=true;
+// hu = rumbo "continuo" (sin salto de 359° a 0°): la flecha y el mapa giran con el MISMO ángulo y la misma animación,
+// así la flecha queda quieta apuntando arriba mientras el mapa gira por debajo. Cambios de menos de 2° se ignoran (temblor).
+let hu=null;
 function setHeading(h){
-  if(h==null||isNaN(h)||h<0)return;heading=h;   // iOS manda -1 cuando no sabe el rumbo
+  if(h==null||isNaN(h)||h<0)return;   // iOS manda -1 cuando no sabe el rumbo
+  if(hu==null)hu=h;else{const d=((h-hu)%360+540)%360-180;if(Math.abs(d)<2)return;hu+=d}
+  heading=((hu%360)+360)%360;
   const el=document.getElementById('meEl');
-  if(el){el.classList.add('hd');const rot=el.querySelector('.ar'),halo=el.querySelector('.halo');rot.style.transform=`rotate(${h}deg)`;halo.style.transform=`rotate(${h}deg)`}
-  if(rotActive&&follow)rotTo(h);
+  if(el){el.classList.add('hd');const rot=el.querySelector('.ar'),halo=el.querySelector('.halo');rot.style.transform=`rotate(${hu.toFixed(1)}deg)`;halo.style.transform=`rotate(${hu.toFixed(1)}deg)`}
+  if(rotActive&&follow)rotTo();
 }
-/* mapa que gira con tu rumbo (como Google Maps). Se agranda el contenedor a la diagonal de la pantalla y se gira con CSS:
-   la flecha gira con su rumbo real y el mapa al revés, así la flecha siempre apunta hacia arriba. */
-let rotOn=store.get('rotOn',true),rotActive=false,rotAng=0;
+/* mapa que gira con tu rumbo (como Google Maps). El contenedor del mapa es un cuadrado grande centrado EN TI y se gira con CSS
+   alrededor de su centro (= tu posición); después se baja entero (translateY) para que veas más camino por delante.
+   Antes giraba alrededor del centro de la pantalla y tu flecha "bailaba" a la izquierda y derecha. */
+let rotOn=store.get('rotOn',true),rotActive=false,rotAng=0,rotOff=0;
 function rotEnter(){
   if(rotActive||!rotOn||innerWidth>=900)return;
-  const w=innerWidth,h=innerHeight,D=Math.ceil(Math.hypot(w,h)),m=$('map');
+  const w=innerWidth,h=innerHeight,m=$('map');rotOff=Math.round(h*0.18);
+  const D=Math.ceil(2*Math.hypot(w/2,h/2+rotOff));
   m.style.setProperty('--rd',D+'px');m.style.setProperty('--rl',((w-D)/2)+'px');m.style.setProperty('--rt',((h-D)/2)+'px');
-  m.style.transform='';m.classList.add('rot');rotActive=true;rotAng=0;map.invalidateSize({pan:false});
-  if(heading!=null)rotTo(heading);
+  m.classList.add('rot');rotActive=true;rotAng=0;m.style.transform=`translateY(${rotOff}px)`;map.invalidateSize({pan:false});
+  if(hu!=null)rotTo();
 }
 function rotExit(){
   if(!rotActive)return;
   const m=$('map');m.classList.remove('rot');m.style.transform='';rotActive=false;rotAng=0;map.invalidateSize({pan:false});
 }
-function rotTo(h){
-  let d=((-h-rotAng)%360+540)%360-180;if(Math.abs(d)<3)return;   // por el camino más corto, sin saltos de 359° a 0°
-  rotAng+=d;$('map').style.transform=`rotate(${rotAng.toFixed(1)}deg)`;
+function rotTo(){
+  if(hu==null)return;rotAng=-hu;
+  $('map').style.transform=`translateY(${rotOff}px) rotate(${rotAng.toFixed(1)}deg)`;
 }
 function renderRot(){const b=$('bRot');b.classList.toggle('off',!rotOn);b.setAttribute('aria-label',rotOn?'Mapa con el norte arriba':'Girar el mapa con tu rumbo')}
 $('bRot').onclick=()=>{rotOn=!rotOn;store.set('rotOn',rotOn);renderRot();logEv('giro-mapa',rotOn);
@@ -1242,12 +1324,23 @@ renderRot();
    Sirve sobre todo detenido o lento, cuando el GPS no sabe hacia dónde apuntas. */
 let compass=null,compassL=null,webCompass=false,cmpLogT=0;
 const compassFresh=()=>compass&&Date.now()-compass.t<4000;
+// la brújula llega "a saltos" (solo cuando cambia ≥2°) y tiembla con el iPhone en la mano: el valor que se usa (cmpS)
+// persigue al real (cmpRaw) un 30% cada 100 ms hasta alcanzarlo. Así gira suave y sin quedarse corto.
+let cmpRaw=null,cmpS=null,cmpTimer=null;
 function onCompass(h){
   if(h==null||isNaN(h)||h<0)return;
-  const now=Date.now();if(compass&&now-compass.t<150&&Math.abs(((h-compass.h)+540)%360-180)<3)return;
-  compass={h,t:now};
+  const now=Date.now();cmpRaw=h;
+  if(cmpS==null||!compass||now-compass.t>3000)cmpS=h;
+  compass={h:cmpS,t:now};
   if(tlog&&now-cmpLogT>2000){cmpLogT=now;tlog.cmp.push([now-tlog.start,Math.round(h)])}
-  if((navOn||recOn)&&!(me&&me.spd>2.5))setHeading(h);
+  if(!cmpTimer)cmpTimer=setInterval(cmpStep,100);
+  cmpStep();
+}
+function cmpStep(){
+  const d=((cmpRaw-cmpS)+540)%360-180;
+  if(Math.abs(d)<1){clearInterval(cmpTimer);cmpTimer=null}else cmpS=(cmpS+d*0.3+360)%360;
+  compass={h:cmpS,t:compass?compass.t:Date.now()};
+  if((navOn||recOn)&&!(me&&me.spd>2.5))setHeading(cmpS);
 }
 function startCompass(){
   if(NATIVE){
@@ -1270,8 +1363,9 @@ function animateTo(ll,ms=900){
 // la cámara se pone un poco por delante de ti (en tu rumbo si el mapa gira, al norte si no), así ves más camino por delante
 function followCam(ll,animate=true){
   const z=map.getZoom();
+  if(rotActive){map.setView(ll,z,{animate,duration:animate?.6:0,noMoveStart:true});return}   // girando: el centro eres tú (el desplazamiento lo hace el CSS)
   const offPx=innerWidth>=900?0:innerHeight*0.18;
-  const m=offPx*156543.03392*Math.cos(rad(ll[0]))/2**z,b=rad(rotActive&&heading!=null?heading:0);
+  const m=offPx*156543.03392*Math.cos(rad(ll[0]))/2**z,b=0;
   const c=[ll[0]+m*Math.cos(b)/110540,ll[1]+m*Math.sin(b)/(111320*Math.cos(rad(ll[0])))];
   map.setView(c,z,{animate,duration:animate?.6:0,noMoveStart:true});
 }
@@ -1339,9 +1433,11 @@ function layoutNav(){
   const top=$('ntop').getBoundingClientRect();$('lane').style.top=(top.bottom+8)+'px';
   $('bRecenter').style.top=(top.bottom+8)+'px';
   $('bRot').style.top=(top.bottom+8)+'px';$('bMark').style.top=(top.bottom+62)+'px';
+  $('nSpeed').style.bottom=(innerHeight-$('nbot').getBoundingClientRect().top+10)+'px';
 }
 function navUi(on){
-  ['bRot','bMark'].forEach(id=>$(id).style.display=on?'grid':'none');
+  ['bRot','bMark','nSpeed'].forEach(id=>$(id).style.display=on?'grid':'none');
+  if(!on)delete $('ntop').dataset.lane;
   if(on){rotEnter();startCompass()}else{rotExit();stopCompass()}
 }
 // 🚩 marcar un problema donde estás (ciclovía mal, la voz se equivocó, ruta rara…): queda en el registro del viaje
@@ -1381,10 +1477,12 @@ function startNav(){
   clearInterval(timerId);timerId=setInterval(updateBottom,1000);
   map.setZoom(17.5);
   if(me){shown=[me.lat,me.lon];followCam(shown,false);navTick()}else $('nText').textContent='Buscando GPS…';
+  liveBegin(to.name);
 }
 $('bEnd').onclick=()=>recOn?finishRec(false):finishNav(false);
 function finishNav(arrived){
   if(!navOn)return;
+  liveFinish(arrived);
   navOn=false;clearInterval(timerId);stopKeepAudio();setGeo('idle');
   try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null;
   if(!arrived){if(NATIVE){vq=[];Voz.stop().catch(()=>{})}else if('speechSynthesis' in window)speechSynthesis.cancel()}
@@ -1425,14 +1523,16 @@ function showSummary(title,time,d,veh){
     const b0=battEst(sco);odo[sco]=(odo[sco]||0)+d/1000;store.set('odo',odo);const b1=battEst(sco);
     Object.assign(lastSum,{kmEnd:odo[sco],b0,b1});
   }
-  $('sumTitle').textContent=title;$('sumTime').textContent=fmtDur(time);$('sumDist').textContent=(d/1000).toFixed(1)+' km';
-  $('sumSpd').textContent=time>30&&d>50?(d/time*3.6).toFixed(1):'—';
+  $('sumTitle').textContent=title;$('sumTime').textContent=fmtDur(time);$('sumDist').textContent=(d/1000).toFixed(1).replace('.',',')+' km';
+  $('sumSpd').textContent=time>30&&d>50?(d/time*3.6).toFixed(1).replace('.',','):'—';
   $('sumTip').hidden=true;$('sumTip').innerHTML='';
   $('battBox').hidden=!(veh==='scooter'&&d>300);$('battA').value='';$('battB').value='';
   $('battA').placeholder=lastSum.b0?'≈'+Math.round(lastSum.b0.pct):'—';$('battB').placeholder=lastSum.b1?'≈'+Math.round(lastSum.b1.pct):'—';
   $('sumSheet').style.display='flex';
 }
 $('sumOk').onclick=()=>{
+  // al cerrar el resumen se vuelve a la pantalla de inicio (con Casa / Trabajo / Ida / Vuelta), como Apple Maps
+  if(routes.length&&!navOn){to=null;$('to').value='';toMarker.remove();clearRoutes()}
   $('sumSheet').style.display='none';
   // lecturas reales de batería (las dos son opcionales; con la de llegada basta) → consumo real de ese scooter
   const a=+$('battA').value,b=+$('battB').value,S=lastSum;let learned=false;
@@ -1451,17 +1551,23 @@ function pathCovers(r,path){
   for(let k=1;k<n;k++){const p=r.pts[Math.floor(k*(r.pts.length-1)/n)];if(path.some(q=>dist(p,[q[0],q[1]])<60))hit++}
   return hit/(n-1);
 }
-async function tripInsight(f,t,time,startTs,path,veh){
+async function tripInsight(f,t,time,startTs,path,veh,own){
   const A={lat:f[0],lon:f[1]},B={lat:t[0],lon:t[1]},keepV=vehicle;
   let list=[];
   try{const res=await Promise.allSettled([brouter(A,B,'max',0),brouter(A,B,'safety',0),brouter(A,B,'trekking',0),osrm(A,B)]);res.forEach(x=>{if(x.status==='fulfilled')list=list.concat(x.value)})}catch(e){}
   if(!list.length)return;
   vehicle=veh;let est;
-  try{est=list.map(r=>({r,secs:routeSecs(r,true)*todFactor(startTs),same:pathCovers(r,path)>=0.75}))}finally{vehicle=keepV}
+  let ownSecs=null;
+  try{est=list.map(r=>({r,secs:routeSecs(r,true)*todFactor(startTs),same:pathCovers(r,path)>=0.75}));
+    if(own)ownSecs=routeSecs(own,true)*todFactor(startTs)}finally{vehicle=keepV}
+  const sameS=est.filter(x=>x.same).map(x=>x.secs);
+  if(ownSecs==null&&sameS.length)ownSecs=Math.min(...sameS);
+  // base = lo que habría tardado tu camino a tu velocidad normal (sin paradas largas ni tramos a pie)
+  const base=ownSecs!=null?Math.min(time,ownSecs):time;
   const others=est.filter(x=>!x.same).sort((a,b)=>a.secs-b.secs),fastest=est.reduce((m,x)=>x.secs<m.secs?x:m,est[0]);
   const tip=$('sumTip');let html='',spoken='',kind='ok',save=0,tipR=null;
-  if(others.length&&time-others[0].secs>Math.max(180,time*0.1)){
-    const o=others[0];save=Math.round((time-o.secs)/60);kind='alt';
+  if(others.length&&base-others[0].secs>Math.max(180,base*0.1)){
+    const o=others[0];save=Math.round((base-o.secs)/60);kind='alt';
     const cy=o.r.cyc!=null?` (${Math.round(o.r.cyc*100)}% ciclovía)`:'';
     html=`💡 <b>Por la ruta «${esc(o.r.label)}»${cy} habrías tardado unos ${save} min menos</b>, según tus velocidades reales en esas calles.<br><button id="bTipShow">Ver esa ruta en el mapa</button>`;
     spoken=`Consejo: por la ruta ${o.r.label} habrías tardado unos ${save} minutos menos.`;
@@ -1506,13 +1612,16 @@ function startRec(){
   clearInterval(timerId);timerId=setInterval(updateRec,1000);updateRec();
   map.setZoom(17);
   if(me){shown=[me.lat,me.lon];followCam(shown,false);if(Date.now()-(me.t||0)<20000)recTick()}   // no partir de una posición vieja
+  liveBegin('Grabando viaje');
 }
 function updateRec(){
   if(!recOn)return;
   const el=(Date.now()-rec.start)/1000,km=x=>x.toFixed(1).replace('.',',');
   $('nText').textContent='Sin indicaciones · aprendiendo de tu viaje';
   $('nEta').textContent=fmtDur(el);
-  $('nSub').textContent=`${km(rec.dist/1000)} km${el>60&&rec.dist>100?` · media ${km(rec.dist/el*3.6)} km/h`:''}${me&&me.spd>0.5?` · ${Math.round(me.spd*3.6)} km/h`:''}`;
+  showSpeed();
+  $('nSub').textContent=`${km(rec.dist/1000)} km${el>60&&rec.dist>100?` · media ${km(rec.dist/el*3.6)} km/h`:''}`;
+  liveSync();
 }
 function recTick(){
   const p=[me.lat,me.lon];animateTo(p);
@@ -1530,6 +1639,7 @@ function recTick(){
 }
 async function finishRec(recovered){
   if(!rec)return;
+  if(!recovered)liveFinish(false);
   const r0=rec;recOn=false;rec=null;store.set('recDraft',null);
   if(!recovered){
     clearInterval(timerId);setGeo('idle');try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null;
@@ -1547,17 +1657,18 @@ async function finishRec(recovered){
   const name=fav?fav.name:await nameFor(B[0],B[1]);
   trips.unshift({to:name,time:Math.round(time),dist:Math.round(d),date:end,veh:r0.veh,label:'Grabado sin navegar',fLat:A[0],fLon:A[1],tLat:B[0],tLon:B[1]});
   trips=trips.slice(0,200);store.set('trips',trips);
-  let note;
-  try{note=await learnFromTrack(pts,r0,time)}catch(e){note='Sin conexión para revisar las calles: se guardaron el tiempo y la distancia.'}
+  let note;const out={};
+  try{note=await learnFromTrack(pts,r0,time,out)}catch(e){note='Sin conexión para revisar las calles: se guardaron el tiempo y la distancia.'}
   saveLearn();autoBackup();renderSettings();if(routes.length)renderRoutes();
   $('sumNote').textContent='Guardado. '+note+(recovered?' (La app se había cerrado durante la grabación; recuperé el viaje hasta el último punto.)':' El registro del viaje quedó en Ajustes → Registro de viajes.');
-  if(!recovered)tripInsight([A[0],A[1]],[B[0],B[1]],time,r0.start,pts,r0.veh);
+  if(!recovered)tripInsight([A[0],A[1]],[B[0],B[1]],time,r0.start,pts,r0.veh,out.r);
 }
 // BRouter rehace tu camino pasando por puntos de tu recorrido; luego se "reproduce" el viaje con el mismo
 // aprendizaje de la navegación (velocidad por tipo de tramo y por zona, espera en cada semáforo, hora del día)
-async function learnFromTrack(pts,r0,time){
+async function learnFromTrack(pts,r0,time,out){
   const via=viaFrom(pts);
   const r=await brouter({lat:pts[0][0],lon:pts[0][1]},{lat:pts[pts.length-1][0],lon:pts[pts.length-1][1]},'trekking',0,via);
+  if(out&&Math.abs(r.len-r0.dist)/r0.dist<0.25)out.r=r;
   if(Math.abs(r.len-r0.dist)/r0.dist<0.25)saveTrack([pts[0][0],pts[0][1]],[pts[pts.length-1][0],pts[pts.length-1][1]],via.map(p=>[+p.lat.toFixed(5),+p.lon.toFixed(5)]),time,r0.veh);
   const keep={route,me,trip,vehicle};
   vehicle=r0.veh;
@@ -1593,6 +1704,13 @@ function startsBackward(r,hd){
   const p=pointAtFwd(r.pts,r.cum,0,40),b=bearing(r.pts[0],p);
   return Math.abs(((b-hd)+540)%360-180)>110;
 }
+// ¿la ruta da una vuelta y te regresa cerca de donde estás? (p. ej. baja 200 m y vuelve por la calle paralela)
+function doublesBack(r){
+  if(!r.pts||r.pts.length<3||!r.cum)return false;
+  const s=r.pts[0];
+  for(let i=1;i<r.pts.length&&r.cum[i]<1500;i++)if(r.cum[i]>150&&dist(s,r.pts[i])<60)return true;
+  return false;
+}
 // Recalcular: pide varias rutas a la vez desde donde estás, castiga las que te hacen dar media vuelta
 // y elige con tus tiempos reales (zonas, semáforos) según lo que priorizas. Antes pedía "máxima ciclovía",
 // que casi siempre te devolvía a la ruta original aunque ya fueras por otro camino.
@@ -1608,7 +1726,7 @@ async function reroute(){
   try{const res=await Promise.allSettled(jobs);res.forEach(x=>{if(x.status==='fulfilled')cand=cand.concat(x.value)})}finally{rerouting=false}
   if(!navOn)return;
   if(!cand.length){toast('Sin conexión para recalcular');logEv('recalcula-falla');return}
-  cand.forEach(r=>{r.back=startsBackward(r,hd);r.extra=r.back?60:0});   // dar media vuelta cuesta ~1 min y es incómodo
+  cand.forEach(r=>{const sb=startsBackward(r,hd),lp=doublesBack(r);r.back=sb||lp;r.extra=(sb?60:0)+(lp?120:0)});   // dar media vuelta cuesta ~1 min y es incómodo
   scoreRoutes(cand);
   // sin datos de ciclovía (OSRM) solo gana si es claramente mejor
   cand.forEach(r=>{if(!r.runs)r.score-=0.15});
@@ -1621,6 +1739,40 @@ async function reroute(){
   say(`Nueva ruta. Llegas a las ${sayClock(Date.now()+secsLeft(r.len)*1000)}.`);
 }
 let lastNav=null;
+function showSpeed(){const v=me&&me.spd!=null&&me.spd>0.5?Math.round(me.spd*3.6):0;$('nSpeed').firstChild.textContent=v}
+/* ---------- pantalla de bloqueo y Dynamic Island (Actividad en vivo; solo en la app) ----------
+   Muestra el próximo giro, la distancia, la hora de llegada y si vas por ciclovía. Se actualiza como máximo cada 2 s
+   (o al instante si cambia la indicación) para no gastar batería. */
+let navAng=0,navLane='',liveOn=false,liveKey='',liveText='',liveT=0;
+function liveIcon(ang){
+  if(ang===null)return 'flag.checkered';
+  const a=Math.abs(ang),r=ang>0;
+  return a<20?'arrow.up':a<60?(r?'arrow.up.right':'arrow.up.left'):a<150?(r?'arrow.turn.up.right':'arrow.turn.up.left'):(r?'arrow.uturn.right':'arrow.uturn.left');
+}
+function liveState(){
+  const batt=vehicle==='scooter'&&battNowPct()!=null?Math.round(battNowPct())+'%':'';
+  if(recOn&&rec){const el=(Date.now()-rec.start)/1000;
+    return {dist:(rec.dist/1000).toFixed(1).replace('.',',')+' km',text:'Grabando tu viaje · sin indicaciones',icon:'record.circle',eta:'⏱ '+fmtDur(el),remain:me&&me.spd>0.5?Math.round(me.spd*3.6)+' km/h':'',lane:'rec',batt}}
+  const remain=lastNav?lastNav.remain:(route?route.len:0),secs=route?secsLeft(remain):0;
+  return {dist:$('nDist').textContent,text:$('nText').textContent,icon:liveIcon(navAng),eta:$('nEta').textContent,remain:`${fmt(remain)} · ${Math.max(1,Math.round(secs/60))} min`,lane:navLane,batt};
+}
+function liveBegin(dest){
+  if(!NATIVE||!Voz.liveStart)return;
+  liveOn=true;liveKey='';liveT=Date.now();const st=liveState();liveText=st.text;
+  try{Voz.liveStart({dest,...st}).then(()=>logEv('pantalla-bloqueo','ok')).catch(e=>{liveOn=false;logEv('pantalla-bloqueo','no: '+(e&&e.message))})}catch(e){liveOn=false}
+}
+function liveSync(){
+  if(!liveOn)return;
+  const st=liveState(),key=JSON.stringify(st),now=Date.now(),newText=st.text!==liveText;
+  if(key===liveKey||(!newText&&now-liveT<2000))return;
+  liveKey=key;liveText=st.text;liveT=now;
+  try{Voz.liveUpdate(st).catch(()=>{})}catch(e){}
+}
+function liveFinish(arrived){
+  if(!liveOn)return;liveOn=false;
+  try{(arrived?Voz.liveEnd({dist:'Llegaste',text:to?to.name:'',icon:'flag.checkered',eta:'',remain:trip?`${fmt(trip.dist)} en ${fmtDur((Date.now()-trip.start)/1000)}`:'',lane:'cy',batt:''}):Voz.liveEnd()).catch(()=>{})}catch(e){}
+}
+if(NATIVE&&Voz.liveEnd)try{Voz.liveEnd().catch(()=>{})}catch(e){}   // si la app se cerró navegando, quitar la actividad vieja
 function liveSpeed(){
   if(me&&me.spd!=null&&me.spd>=0&&!isNaN(me.spd))return me.spd*3.6;
   const el=trip?(Date.now()-trip.start)/1000:0;
@@ -1631,9 +1783,10 @@ function updateBottom(){
   if(!navOn||!route)return;
   const remain=lastNav?lastNav.remain:route.len;
   const secs=secsLeft(remain);
-  $('nEta').textContent=clock(Date.now()+secs*1000);
-  const s=me&&me.spd!=null&&me.spd>0.5?` · ${Math.round(me.spd*3.6)} km/h`:'';
-  $('nSub').textContent=`${Math.max(1,Math.round(secs/60))} min · ${fmt(remain)}${s} · ⏱ ${fmtDur(trip?(Date.now()-trip.start)/1000:0)}`;
+  $('nEta').innerHTML=esc(clock(Date.now()+secs*1000)).replace(/\s*([ap]\.\s?m\.)$/,' <small>$1</small>');
+  showSpeed();
+  $('nSub').textContent=`${Math.max(1,Math.round(secs/60))} min · ${fmt(remain)}`;
+  liveSync();
 }
 function learnTick(n,raw){
   if(!trip)return;
@@ -1649,8 +1802,22 @@ function learnTick(n,raw){
       const sig=route.nodes&&route.nodes.find(x=>x.kind==='signal'&&x.at-n.along<35&&x.at-n.along>-10);
       const L=lv(),key=sig&&Math.round(sig.at);
       if(sig&&!trip.sigDone[key])trip.sigN[key]=sig;
-      if(sig&&d/dt<1.2){trip.sigW[key]=(trip.sigW[key]||0)+dt}
-      else if(d/dt<15){L[t].m+=d;L[t].s+=dt;zoneAdd(raw,t,d,dt)}
+      // velocidad que da el GPS del iPhone (estable); si no la da, la calculada entre dos puntos (salta cuando estás quieto)
+      const v0=me.spd!=null&&me.spd>=0&&!isNaN(me.spd)?me.spd:d/dt;
+      // promedio suave: un salto suelto del GPS no corta una parada ni una caminata
+      const v=trip.ema=trip.ema==null?v0:trip.ema*0.75+Math.min(v0,15)*0.25;
+      if(sig&&v0<1.2){trip.sigW[key]=(trip.sigW[key]||0)+dt;trip.stopS=0;trip.stopBuf=null}
+      else if(v<0.5){
+        // detenido sin semáforo conocido: se guarda aparte. Si fue corto (≤20 s: cruce, tráfico) cuenta como demora;
+        // si fue largo (esperar al salir, parar a comprar, semáforo que el mapa no tiene) no se usa para la velocidad
+        trip.stopS=(trip.stopS||0)+dt;(trip.stopBuf||(trip.stopBuf=[])).push([t,raw,dt]);trip.slowS=0;
+      }else if(d/dt<15){
+        if(trip.stopS){if(trip.stopS<=20)trip.stopBuf.forEach(([tt,rr,ss])=>{L[tt].s+=ss;zoneAdd(rr,tt,0,ss)});else if(navOn)logEv('parada',Math.round(trip.stopS));trip.stopS=0;trip.stopBuf=null}
+        // más de 15 s seguidos a paso de caminata (<7 km/h) = vas a pie empujando: se aprende como "a pie", no como ciclovía/pista
+        trip.slowS=v<2?(trip.slowS||0)+dt:0;
+        const tt=trip.slowS>=15?'walk':t;
+        L[tt].m+=d;L[tt].s+=dt;if(tt===t)zoneAdd(raw,t,d,dt);
+      }
     }
   }
   // semáforos ya cruzados: se guarda cuánto esperaste en cada uno (0 s si pasaste en verde)
@@ -1677,16 +1844,17 @@ function navTick(){
   // llegada
   if(remain<25||dist(raw,[to.lat,to.lon])<30){
     $('turn').innerHTML=arrowSvg(null);$('nDist').textContent='Llegaste';$('nText').textContent=to.name;$('nThen').style.display='none';$('lane').style.display='none';
+    navAng=null;
     if(!announced.end){announced.end=1;say('Has llegado a tu destino',{urgent:true});setTimeout(()=>finishNav(true),2500)}return;
   }
   // estado de ciclovía y avisos
   const k=runAt(n.along);
   if(k!=null){
-    const cur=route.runs[k],left=cur.to-n.along,lane=$('lane');
+    const cur=route.runs[k],left=cur.to-n.along,lane=$('lane');navLane=cur.t;$('ntop').dataset.lane=cur.t;
     lane.style.display='block';lane.className=cur.t;
     lane.textContent=(cur.t==='cy'?'🚲 Ciclovía':cur.t==='walk'?'🚶 Bájate y camina':'⚠ Sin ciclovía')+(k<route.runs.length-1?' · '+fmt(left):'');
     const nx=route.runs[k+1];
-    if(nx){
+    if(nx&&!(nx.t==='walk'&&route.len-nx.from<60)){
       const nl=fmt(nx.to-nx.from).replace(',',' coma ');
       const nlen=sayDist(nx.to-nx.from);
       if(left<=Math.max(120,v/3.6*15)&&left>50&&!announced['rf'+k]){announced['rf'+k]=1;
@@ -1711,9 +1879,9 @@ function navTick(){
   // con la pantalla apagada ayuda saber que vas bien: aviso cada ~4 min sin indicaciones
   if(voiceCfg.progress&&Date.now()-lastSpoke>240000&&remain>800&&(!next||next.at-n.along>500)){
     say(`Vas bien. ${next?`Sigue ${sayDist(next.at-n.along)} hasta el próximo giro. `:''}Faltan ${sayDist(remain)}, llegas a las ${sayClock(Date.now()+secsLeft(remain)*1000)}.`)}
-  if(!next){$('turn').innerHTML=arrowSvg(0);$('nDist').textContent=fmt(remain);$('nText').textContent='Sigue hasta el destino';$('nThen').style.display='none';return}
+  if(!next){navAng=0;$('turn').innerHTML=arrowSvg(0);$('nDist').textContent=fmt(remain);$('nText').textContent='Sigue hasta el destino';$('nThen').style.display='none';return}
   const d=next.at-n.along;
-  $('turn').innerHTML=arrowSvg(next.ang);$('nDist').textContent=fmt(d);$('nText').textContent=next.t;
+  navAng=next.ang;$('turn').innerHTML=arrowSvg(next.ang);$('nDist').textContent=fmt(d);$('nText').textContent=next.t;
   const after=route.man[ni+1];
   if(after&&after.at-next.at<150){$('nThen').style.display='block';$('nThen').innerHTML=`Luego <b style="color:#fff">${esc(after.t.toLowerCase())}</b>`}else $('nThen').style.display='none';
   layoutNav();

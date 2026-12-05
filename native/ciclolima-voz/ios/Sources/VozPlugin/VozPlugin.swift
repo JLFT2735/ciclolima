@@ -2,11 +2,13 @@ import Foundation
 import AVFoundation
 import CoreLocation
 import Capacitor
+import ActivityKit
 
 /// Voz de navegación de CicloLima.
 /// Usa la sesión de audio como las apps de navegación: modo .voicePrompt,
 /// baja el volumen de la música mientras habla (duckOthers) y lo devuelve al terminar.
 /// Con UIBackgroundModes "audio" + "location" sigue hablando con la pantalla bloqueada.
+/// Muestra la navegación en la pantalla de bloqueo y en la Dynamic Island (Actividad en vivo: liveStart/liveUpdate/liveEnd).
 /// También da la brújula del iPhone (evento "heading") para girar el mapa cuando vas lento o detenido.
 @objc(VozPlugin)
 public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate, CLLocationManagerDelegate {
@@ -17,7 +19,10 @@ public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "voices", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startHeading", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "stopHeading", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "stopHeading", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "liveStart", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "liveUpdate", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "liveEnd", returnType: CAPPluginReturnPromise)
     ]
 
     private let synth = AVSpeechSynthesizer()
@@ -28,6 +33,63 @@ public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate
     override public func load() {
         synth.delegate = self
         synth.usesApplicationAudioSession = true
+    }
+
+    // MARK: Actividad en vivo (pantalla de bloqueo y Dynamic Island)
+
+    @available(iOS 16.1, *)
+    private func liveState(_ call: CAPPluginCall) -> CicloNavAttributes.ContentState {
+        return CicloNavAttributes.ContentState(
+            dist: call.getString("dist") ?? "", text: call.getString("text") ?? "",
+            icon: call.getString("icon") ?? "arrow.up", eta: call.getString("eta") ?? "",
+            remain: call.getString("remain") ?? "", lane: call.getString("lane") ?? "",
+            batt: call.getString("batt") ?? "")
+    }
+
+    @objc func liveStart(_ call: CAPPluginCall) {
+        guard #available(iOS 16.2, *) else { call.reject("Requiere iOS 16.2"); return }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            call.reject("Actividades en vivo desactivadas (Ajustes → CicloLima)"); return
+        }
+        let st = liveState(call), dest = call.getString("dest") ?? "CicloLima"
+        Task {
+            for a in Activity<CicloNavAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+            do {
+                let a = try Activity.request(attributes: CicloNavAttributes(dest: dest),
+                                             content: ActivityContent(state: st, staleDate: nil), pushType: nil)
+                call.resolve(["id": a.id])
+            } catch {
+                call.reject("No se pudo iniciar: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    @objc func liveUpdate(_ call: CAPPluginCall) {
+        guard #available(iOS 16.2, *) else { call.resolve(); return }
+        let st = liveState(call)
+        Task {
+            for a in Activity<CicloNavAttributes>.activities {
+                // si la app deja de actualizar (se cerró), iOS la muestra atenuada a los 3 min
+                await a.update(ActivityContent(state: st, staleDate: Date().addingTimeInterval(180)))
+            }
+            call.resolve()
+        }
+    }
+
+    @objc func liveEnd(_ call: CAPPluginCall) {
+        guard #available(iOS 16.2, *) else { call.resolve(); return }
+        let hasFinal = call.getString("text") != nil, st = liveState(call)
+        Task {
+            for a in Activity<CicloNavAttributes>.activities {
+                if hasFinal {
+                    // "Llegaste" se queda unos segundos en la pantalla de bloqueo
+                    await a.end(ActivityContent(state: st, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(20)))
+                } else {
+                    await a.end(nil, dismissalPolicy: .immediate)
+                }
+            }
+            call.resolve()
+        }
     }
 
     // MARK: brújula

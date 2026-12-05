@@ -14,6 +14,9 @@ plutil -replace UIBackgroundModes -json '["location","audio"]' "$P"
 plutil -replace UIFileSharingEnabled -bool YES "$P"
 plutil -replace LSSupportsOpeningDocumentsInPlace -bool YES "$P"
 plutil -replace UISupportedInterfaceOrientations -json '["UIInterfaceOrientationPortrait"]' "$P"
+# navegación en la pantalla de bloqueo y en la Dynamic Island (Actividad en vivo)
+plutil -replace NSSupportsLiveActivities -bool YES "$P"
+plutil -replace NSSupportsLiveActivitiesFrequentUpdates -bool YES "$P"
 plutil -remove UIRequiredDeviceCapabilities "$P" || true
 plutil -lint "$P"
 

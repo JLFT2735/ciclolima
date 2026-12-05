@@ -44,7 +44,7 @@ jobs:
       - name: Crear proyecto iOS
         run: |
           note() { echo "::error title=$1::$( { grep -n 'error' log.txt | head -25; echo '----'; tail -n 50 log.txt; } | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
-          { xcodebuild -version && npx cap add ios && bash scripts/ios-setup.sh && npx cap sync ios && cat ios/App/CapApp-SPM/Package.swift; } > log.txt 2>&1 || note "Crear proyecto iOS"
+          { xcodebuild -version && npx cap add ios && bash scripts/ios-setup.sh && npx cap sync ios && cat ios/App/CapApp-SPM/Package.swift && { ruby -e "require 'xcodeproj'" 2>/dev/null || sudo gem install xcodeproj --no-document; } && ruby scripts/add-widget.rb; } > log.txt 2>&1 || note "Crear proyecto iOS"
           cat log.txt
 
       - name: Compilar (sin firmar)
@@ -63,6 +63,7 @@ jobs:
           test -d "$APP"
           mkdir -p out/Payload
           cp -R "$APP" out/Payload/
+          ls "$APP/PlugIns"   # debe estar CicloLimaWidget.appex (pantalla de bloqueo / Dynamic Island)
           (cd out && zip -qry ../CicloLima.ipa Payload)
           ls -lh CicloLima.ipa
 

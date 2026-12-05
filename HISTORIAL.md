@@ -96,9 +96,27 @@ Qué se hizo (detalle técnico en CLAUDE.md):
 10. **Batería estimada automática** (pedido: "conéctate al scooter"). Grin no permite leer la batería, así que la app lleva su propio odómetro (aprende navegando y grabando) y descuenta lo recorrido. Cada vez que el usuario escribe el % real, aprende el consumo. Tiene botón "Lo cargué al 100%" y la voz dice con cuánto llegas. Según grinlatam.com los planes ahora son "desde S/ 149,90".
 - En esta laptop se instaló Node 26 con winget. npm necesita `--registry=https://registry.npmjs.org/`.
 
+### j) Revisión de los primeros 4 registros reales (4 de diciembre, PC de casa)
+2 grabados y 2 navegados en el Grin (el más largo: oficina → casa, 7,3 km en 28,5 min; la app calculó 31).
+Qué se encontró y se corrigió:
+1. **El recálculo te mandaba de regreso:** te saliste de la ruta 4 veces, siempre por decisión propia. En la 2.ª eligió una ruta que bajaba 200 m y volvía por la calle paralela ("gira fuerte a la izquierda"), aunque había otra 7 min más rápida y con más ciclovía. Ahora detecta esas vueltas y las castiga, y ya no castiga tanto a las rutas de OSRM revisadas con OSM.
+2. **El aprendizaje se ensuciaba:** las paradas largas (esperar al salir, semáforos que el mapa no conoce) y los tramos caminando con el scooter contaban como "velocidad en pista". Por eso bajó de 16,1 a 14,5 km/h tras la grabación lenta. Ahora no se cuentan.
+3. **Consejo falso:** tras la grabación lenta dijo "habrías tardado 5 min menos" porque comparaba con el tiempo real, que incluía paradas y caminata. Ahora compara tu camino contra las otras rutas a tu velocidad normal.
+4. Ya no dice "bájate y camina" cuando faltan 25 m para llegar.
+- Batería: en los 3 últimos viajes no se escribió el % real (todo fue estimado). Para que aprenda el consumo, hay que escribir el % al salir o al llegar.
+- La brújula salta mucho cuando el iPhone está en el bolsillo; no afecta la voz.
+
+### k) Mapa estable, pantalla de bloqueo, Dynamic Island y rediseño (4 de diciembre, PC de casa)
+- **El mapa "temblaba"** (video del usuario): giraba alrededor del centro de la pantalla y no alrededor de la flecha, así que la flecha se movía a los lados; además seguía cada salto de la brújula. Ahora gira alrededor de ti y la brújula está suavizada. En la prueba, la flecha se queda quieta (se mueve 0,5 px).
+- **Pantalla de bloqueo y Dynamic Island** (Actividad en vivo): próximo giro, distancia, hora de llegada, ciclovía/pista y batería. Necesitó un widget nuevo dentro de la app (se agrega solo al compilar). Si iOS lo pide: Ajustes → CicloLima → Actividades en vivo → activado.
+- **Rediseño:** favoritos con íconos de color, botón Ir grande y fijo con el tiempo, modo oscuro con capas, tarjeta de giro verde/ámbar/morada según el tramo, velocímetro, hoja de batería con rayitas en una fila, iconos propios (sin emojis) en navegación.
+- **Javier Prado:** en OpenStreetMap, la ciclovía del centro de **Javier Prado Oeste** (de Salaverry al golf) está bien y la app la marca como ciclovía. **Javier Prado Este** no tiene ninguna ciclovía en OSM. Falta que el usuario diga en qué tramo exacto la vio mal (o que marque 🚩 ahí).
+- El video de esa noche era en la Costa Verde (Circuito de Playas), no en Javier Prado.
+
 ## 3. Pendiente (lo último que quedó abierto)
 
-0. **Revisar el primer registro de viaje real** que mande el usuario: si el mapa gira bien, si la brújula funciona, los recálculos, las ciclovías marcadas con 🚩 y si el consejo tiene sentido.
+0. Revisar los próximos registros: si el recálculo ya no te regresa, si el consejo tiene sentido y si la pantalla de bloqueo / Dynamic Island funcionan (evento `pantalla-bloqueo` en el registro). Todavía no se usó el botón 🚩.
+0b. Javier Prado: preguntar en qué tramo exacto ve la ciclovía como pista.
 
 1. **SideStore**: el usuario preguntó por la renovación por datos móviles. Se le explicó SideStore y se le pidió **su versión de iOS** y conectar el iPhone para configurarlo. Todavía no respondió.
 2. **Aviso de vencimiento** (ofrecido, sin confirmar): mostrar en la app "Vence el martes 9 a las 11:35 p. m. · faltan 3 días", leyendo `embedded.mobileprovision` → `ExpirationDate` desde el plugin Swift, y enviar una notificación local un día antes (haría falta `@capacitor/local-notifications`).

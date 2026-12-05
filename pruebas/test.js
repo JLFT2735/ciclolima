@@ -56,7 +56,8 @@ async function native(browser) {
         { id: 'com.apple.voice.enhanced.es-MX.Paulina', name: 'Paulina (mejorada)', lang: 'es-MX', q: 'enhanced' },
       ] }), speak: async o => { log.spoken.push(o); }, stop: async () => {},
         startHeading: async () => { log.heading = 'on'; }, stopHeading: async () => { log.heading = 'off'; },
-        addListener: async (ev, cb) => { window.__headingCb = cb; return { remove: async () => {} }; } },
+        addListener: async (ev, cb) => { window.__headingCb = cb; return { remove: async () => {} }; },
+        liveStart: async o => { (log.live = log.live || []).push(['start', o]); }, liveUpdate: async o => { (log.live = log.live || []).push(['update', o, Date.now()]); }, liveEnd: async o => { (log.live = log.live || []).push(['end', o || null]); } },
       Filesystem: { writeFile: async o => { log.files.push(o); return { uri: 'file:///tmp/' + o.path }; },
         readdir: async ({ path }) => ({ files: [...new Set(log.files.filter(f => f.path.startsWith(path + '/')).map(f => f.path.slice(path.length + 1)))].map(name => ({ name })) }),
         deleteFile: async () => {}, getUri: async ({ path }) => ({ uri: 'file:///docs/' + path }) },
@@ -94,7 +95,17 @@ async function native(browser) {
     if (i === 5) await page.click('#bMark');
     if (i === sigIdx) {
       for (let k = 0; k < 8; k++) { await page.clock.runFor(4000); await page.evaluate(() => window.__headingCb && window.__headingCb({ h: 130, acc: 10 })); await send(PTS[i], 0); }
-      ok('detenido, el mapa gira con la brújula (rumbo 130°)', /rotate\(-130/.test(await page.evaluate(() => document.getElementById('map').style.transform)), await page.evaluate(() => document.getElementById('map').style.transform));
+      const tf = await page.evaluate(() => document.getElementById('map').style.transform), ang = +((tf.match(/rotate\((-?[\d.]+)deg/) || [])[1]);
+      ok('detenido, el mapa gira con la brújula (rumbo 130°)', Math.abs(((ang + 130) % 360 + 540) % 360 - 180) <= 3, tf);
+      // video del 4-dic: con la brújula temblando, la flecha "bailaba" a los lados. Ahora el mapa gira alrededor de ti: la flecha no se mueve
+      const pos = [];
+      for (const h of [140, 118, 152, 125, 60, 200, 133, 128, 310, 135]) {
+        await page.evaluate(h => window.__headingCb({ h, acc: 10 }), h);
+        await page.clock.runFor(250); await page.waitForTimeout(120);
+        pos.push(await page.evaluate(() => { const r = document.querySelector('#meEl .ar').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
+      }
+      const spread = Math.max(...pos.map(p => Math.hypot(p[0] - pos[0][0], p[1] - pos[0][1])));
+      ok('la flecha se queda quieta en pantalla mientras el mapa gira', spread < 4, spread.toFixed(1) + ' px');
     }
   }
   await page.clock.runFor(4000); await send(END, 0);
@@ -260,6 +271,28 @@ async function native(browser) {
   ok('ruta: detecta la ciclovía nueva (pista → ciclovía, 100%)', /· 100%/.test(card) && /ciclovías nuevas/.test(r1) && /datos al 04\/12\/2026/.test(r1), card.replace(/\s+/g, ' ').slice(0, 260));
   OVP.elements = [];
   await page.screenshot({ path: path.join(__dirname, 'capturas', 'native.png') });
+  // registro real 4-dic: el recálculo eligió una ruta que bajaba 200 m y regresaba por la paralela
+  const vuelta = (() => {
+    // se toman las funciones tal cual del index.html (viven dentro de boot(), no son globales)
+    const src = require('fs').readFileSync(path.join(REPO, 'index.html'), 'utf8');
+    const grab = re => src.match(re)[0];
+    const fn = new Function(grab(/const R=6371000[^\n]*/) + '\n' + grab(/function dist\(a,b\)[^\n]*/) + '\n' + grab(/function doublesBack\(r\)\{[\s\S]*?\n\}/) + '\nreturn {dist,doublesBack};')();
+    const mk = pts => { const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + fn.dist(pts[i - 1], pts[i])); return { pts, cum }; };
+    const loop = mk([[-12.093349,-77.053547],[-12.094234,-77.054021],[-12.094987,-77.0544],[-12.095022,-77.054418],[-12.095043,-77.054303],[-12.093142,-77.053326],[-12.093033,-77.053458],[-12.092376,-77.054117],[-12.091903,-77.054841]]);
+    const recta = mk([[-12.094877,-77.054924],[-12.094634,-77.055414],[-12.094190,-77.056307],[-12.093785,-77.057253],[-12.093436,-77.059164]]);
+    return [fn.doublesBack(loop), fn.doublesBack(recta)];
+  })();
+  ok('recálculo detecta la ruta que te regresa (y no la recta)', vuelta[0] === true && vuelta[1] === false, JSON.stringify(vuelta));
+  {
+    const lv = (await page.evaluate(() => window.__log)).live || [];
+    const st = lv.find(x => x[0] === 'start'), ups = lv.filter(x => x[0] === 'update'), fin = lv.filter(x => x[0] === 'end' && x[1]);
+    ok('pantalla de bloqueo: empieza al navegar con destino y giro', !!st && st[1].dest && st[1].icon && /m|km/.test(st[1].dist), st && JSON.stringify(st[1]));
+    ok('pantalla de bloqueo: se actualiza (giro a la izquierda, ciclovía/pista)', ups.some(u => u[1].icon === 'arrow.turn.up.left') && ups.some(u => u[1].lane === 'cy') && ups.some(u => u[1].lane === 'st'), ups.length + ' actualizaciones');
+    const fast = ups.filter((u, i) => i && u[2] - ups[i - 1][2] < 2000 && u[1].text === ups[i - 1][1].text).length;
+    ok('pantalla de bloqueo: máximo cada 2 s (salvo indicación nueva)', fast === 0, fast + ' de ' + ups.length);
+    ok('pantalla de bloqueo: "Llegaste" al terminar', fin.some(f => f[1].dist === 'Llegaste' && f[1].icon === 'flag.checkered'), JSON.stringify(fin.map(f => f[1])));
+    ok('pantalla de bloqueo: también al grabar', lv.some(x => x[0] === 'start' && x[1].lane === 'rec'), '');
+  }
   ok('sin errores de JavaScript (app)', errors.length === 0, errors.join(' | '));
   await ctx.close();
 }
