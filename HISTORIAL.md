@@ -161,3 +161,8 @@ Estas notas estaban en la memoria local de Claude Code. En la otra laptop no exi
 | `2a4110c`, `9b9afb4` | Workflow: el error sale como anotación; Node 24 |
 | `09b5ff7` | Mapa OpenStreetMap (Esri estaba desplazado) + Grin Smax |
 | `cb92d4b` | Grabar viaje sin navegar, "Tu ruta habitual", script de reinstalación |
+
+## l) Ajustes aparte y más interacción (4-dic-2026)
+- El usuario sintió el panel sobrecargado (locutor, ciclovías cerca, registros…). Todo eso pasó a una pantalla **Ajustes** (botón en la esquina superior izquierda) con secciones: Voz y sonido, Vehículo y rutas, Mis viajes, Ciclovías cerca de ti, Registros, Copia de seguridad, ProBike, y una tarjeta "Lo que aprendí de ti".
+- Panel principal más limpio + fila **Recientes** para volver a un destino con un toque.
+- Interruptores tipo iPhone, subpáginas que deslizan (gesto para volver), botones que se hunden al tocar, rutas que aparecen con animación.

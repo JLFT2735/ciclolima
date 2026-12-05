@@ -1,6 +1,8 @@
 // Prueba de CicloLima: viaje simulado en modo app nativa (plugins falsos) y modo web.
 const { chromium } = require('playwright');
 const path = require('path');
+const setPg = async (page, pg) => { await page.evaluate(p => { window.openSettings(); if (p) window.settingsGo(p); }, pg); await page.waitForTimeout(450); };
+const closeSet = async page => { await page.evaluate(() => window.closeSettings()); await page.waitForTimeout(450); };
 const REPO = path.resolve(__dirname, '..').split(path.sep).join('/');
 require('fs').mkdirSync(path.join(__dirname, 'capturas'), { recursive: true });
 
@@ -69,10 +71,10 @@ async function native(browser) {
   await page.clock.runFor(1500);
   const send = async (p, spd = 5) => { await page.evaluate(([la, lo, s]) => window.__geoCb({ latitude: la, longitude: lo, accuracy: 6, speed: s, bearing: null, time: Date.now() }), [p[0], p[1], spd]); };
 
-  ok('restaura datos guardados en Preferences (velocidad 18)', await page.locator('#spd .chip.on').innerText() === '18 km/h');
+  ok('restaura datos guardados en Preferences (velocidad 18)', (await page.locator('#spd .chip.on').textContent()) === '18 km/h');
   let log = await page.evaluate(() => window.__log);
   ok('GPS inicial sin segundo plano', log.watchers.length === 1 && !log.watchers[0].opt.backgroundMessage);
-  ok('elige la voz mejorada (Paulina) y no la Eloquence', (await page.locator('#voices .chip.on').innerText()).startsWith('Paulina'), await page.locator('#voices .chip.on').innerText());
+  ok('elige la voz mejorada (Paulina) y no la Eloquence', (await page.locator('#voices .chip.on').textContent()).startsWith('Paulina'), await page.locator('#voices .chip.on').textContent());
   ok('oculta "modo música" en la app', await page.locator('#bMusicMode').isHidden());
 
   await send(HOME, 0);
@@ -136,7 +138,7 @@ async function native(browser) {
   ok('guarda tu camino con el tiempo medido', JSON.parse(prefs.tracks || '[]').some(t => t.secs && t.secs.bike), (prefs.tracks || '').slice(0, 160));
   await page.clock.runFor(3000);
   ok('consejo después del viaje', await page.locator('#sumTip').isVisible() && /rutas más rápidas|min menos|min más rápido/.test(await page.locator('#sumTip').innerText()), await page.locator('#sumTip').innerText().catch(() => ''));
-  ok('lista de registros en Ajustes', /navegación/.test(await page.locator('#logBox').innerText()), await page.locator('#logBox').innerText());
+  ok('lista de registros en Ajustes', /navegación/.test(await page.locator('#logBox').textContent()), await page.locator('#logBox').textContent());
 
   await page.click('#sumOk');
   // repetir el mismo trayecto: muestra tu promedio
@@ -145,18 +147,20 @@ async function native(browser) {
   await page.clock.runFor(500);
   ok('muestra "tu promedio en este trayecto"', /Tu promedio en este trayecto/.test(await page.locator('#routes').innerText()));
   // probar voz → abreviatura
+  await setPg(page, 'voz');
   await page.click('#bTestVoice');
   log = await page.evaluate(() => window.__log);
   ok('lee "Av." como "avenida"', /avenida La Marina/.test(log.spoken[log.spoken.length - 1].text), log.spoken[log.spoken.length - 1].text);
   // exportar copia
+  await closeSet(page); await setPg(page, 'copia');
   await page.click('#bExport');
   await page.clock.runFor(200);
   log = await page.evaluate(() => window.__log);
   const exp = log.files.find(f => f.directory === 'CACHE');
   ok('exporta copia y abre compartir', !!exp && log.shares.length === 1 && JSON.parse(exp.data).data.trips.length === 1);
+  await closeSet(page);
   // scooter Grin Smax
-  await page.click('[data-veh="scooter"]');
-  await page.click('[data-sco="grin"]');
+  await setPg(page, 'veh'); await page.click('[data-veh="scooter"]'); await page.click('[data-sco="grin"]'); await closeSet(page);
   await page.waitForSelector('#bCmp');
   const rsub = await page.locator('#routes .r').first().innerText();
   ok('Grin: muestra batería por ruta', /% de batería/.test(rsub), rsub.replace(/\s+/g, ' ').slice(0, 160));
@@ -185,7 +189,7 @@ async function native(browser) {
   await page.click('#sumOk');
 
   // grabar un viaje sin navegar
-  await page.click('[data-veh="bike"]');
+  await setPg(page, 'veh'); await page.click('[data-veh="bike"]'); await closeSet(page);
   const brReqs = []; page.on('request', r => { if (/brouter\.de\/brouter\?/.test(r.url())) brReqs.push(r.url()); });
   const before = JSON.parse((await page.evaluate(() => window.__prefs)).learn);
   await page.clock.runFor(60000); await send(PTS[0], 0);   // ya estás en el punto de partida
@@ -230,7 +234,7 @@ async function native(browser) {
 
   // scooter + grabar sin navegar: el odómetro baja la batería estimada y con la lectura de llegada aprende el consumo
   await page.click('#sumOk').catch(() => {});
-  await page.click('[data-veh="scooter"]');
+  await setPg(page, 'veh'); await page.click('[data-veh="scooter"]'); await closeSet(page);
   await page.clock.runFor(60000); await send(PTS[0], 0);
   await page.click('#bRec'); await page.clock.runFor(200);
   // grabar también pregunta la batería
@@ -242,11 +246,13 @@ async function native(browser) {
   ok('scooter grabado: pide batería y muestra la estimada (~≈7x)', await page.locator('#battBox').isVisible() && /^≈7\d$/.test(phB), phB);
   await page.fill('#battB', '68');
   await page.click('#sumOk'); await page.clock.runFor(300);
-  const lb = await page.locator('#learnBox').innerText();
+  const lb = await page.locator('#learnBox').textContent();
   const bt = JSON.parse((await page.evaluate(() => window.__prefs)).batt || '{}').grin;
   ok('scooter: aprende el consumo (80% → 68% en ~2,4 km) y la batería queda en 68%', bt && bt.pct === 12 && bt.km > 2.2 && bt.km < 2.7 && /ahora\s*68%/.test(lb) && /Recorrido registrado/.test(lb), JSON.stringify(bt));
+  await setPg(page, 'learn');
   await page.click('#bCharged');
   ok('scooter: "lo cargué al 100%"', /100%/.test(await page.locator('#learnBox').innerText()));
+  await closeSet(page);
   // rayitas: con 2 rayas (≈30%) y la estimada en 100% → se corrige a 30% aproximado (no se usa para aprender)
   await page.click('[data-fav="ida"]'); await page.waitForSelector('#bGo'); await page.clock.runFor(300);
   await page.click('#bGo'); await page.clock.runFor(200);
@@ -254,17 +260,19 @@ async function native(browser) {
   const reads = JSON.parse((await page.evaluate(() => window.__prefs)).battReads || '[]');
   ok('scooter: acepta rayitas (2 rayas ≈ 30%, aproximado)', reads.length && reads[reads.length - 1].pct === 30 && reads[reads.length - 1].aprox === 1 && await page.locator('#ntop').isVisible(), JSON.stringify(reads.slice(-2)));
   await page.click('#bEnd'); await page.clock.runFor(500); await page.click('#sumOk').catch(() => {});
-  await page.click('[data-veh="bike"]');
+  await setPg(page, 'veh'); await page.click('[data-veh="bike"]'); await closeSet(page);
 
   // ciclovía nueva en OSM que BRouter todavía no tiene: el tramo norte (pista) tiene una ciclovía al costado (~5 m)
   ok('pide las ciclovías actuales a OpenStreetMap al planear', OVP.calls > 0, OVP.calls + ' cuadros');
   OVP.elements = [{ type: 'way', id: 1, timestamp: '2026-10-03T12:00:00Z', tags: { highway: 'cycleway', name: 'Ciclovía Prueba Norte' }, geometry: [TURN].concat(leg2).map(p => ({ lat: p[0], lon: p[1] + 0.00005 })) },
     { type: 'way', id: 2, timestamp: '2026-01-01T12:00:00Z', tags: { highway: 'residential', name: 'Calle cruzada', 'cycleway:both': 'lane' }, geometry: [{ lat: -12.0875, lon: -77.0720 }, { lat: -12.0875, lon: -77.0680 }] }];
   await send(PTS[0], 0);
+  await setPg(page, 'cyc');
   await page.click('#bCycUpd'); await page.clock.runFor(500);
   await page.waitForFunction(() => /Ciclovía Prueba Norte/.test(document.getElementById('cycBox').textContent), null, { timeout: 10000 });
   const cb = await page.locator('#cycBox').innerText();
   ok('Ajustes: lista ciclovías cercanas con tipo y fecha', /Ciclovía Prueba Norte/.test(cb) && /segregada/.test(cb) && /03\/10\/2026/.test(cb) && /04\/12\/2026/.test(cb), cb.replace(/\s+/g, ' ').slice(0, 300));
+  await closeSet(page);
   await page.click('[data-fav="ida"]'); await page.waitForSelector('#bGo'); await page.clock.runFor(300);
   const r1 = await page.locator('#routes').innerText();
   const card = await page.locator('#routes .r').first().innerText();
@@ -311,7 +319,10 @@ async function web(browser) {
   ok('web: navegación arranca', await page.locator('#ntop').isVisible());
   for (const i of [3, 6, 9]) { await ctx.setGeolocation({ latitude: PTS[i][0], longitude: PTS[i][1] }); await page.waitForTimeout(400); }
   await page.click('#bEnd');
+  await page.click('#sumOk').catch(() => {});
+  await setPg(page, 'voz');
   ok('web: "modo música" visible', await page.locator('#bMusicMode').isVisible());
+  await closeSet(page);
   ok('web: sin errores de JavaScript', errors.length === 0, errors.join(' | '));
   // importar la copia en la web (paso de la PWA a la app y viceversa)
   await page.click('#sumOk').catch(() => {});
@@ -319,7 +330,7 @@ async function web(browser) {
   page.once('dialog', dlg => dlg.accept());
   await page.setInputFiles('#fImport', { name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(backup) });
   await page.waitForTimeout(2000);
-  ok('web: restaurar copia', /18,0 km\/h/.test(await page.locator('#learnBox').innerText()), await page.locator('#learnBox').innerText());
+  ok('web: restaurar copia', /18,0 km\/h/.test(await page.locator('#learnBox').textContent()), await page.locator('#learnBox').textContent());
   await ctx.close();
 }
 
