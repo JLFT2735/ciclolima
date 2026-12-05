@@ -21,7 +21,11 @@ const brouterJson = { type: 'FeatureCollection', features: [{ type: 'Feature', p
   row(END, d(TURN, END), 'highway=residential', ''),
 ] }, geometry: { type: 'LineString', coordinates: PTS.map(p => [p[1], p[0], 100]) } }] };
 
+// OpenStreetMap en vivo (Overpass): vacío salvo en la prueba de "ciclovía nueva"
+const OVP = { elements: [], calls: 0 };
 async function mockNet(page) {
+  await page.route(/overpass-api\.de|maps\.mail\.ru|overpass\.kumi/, r => { OVP.calls++; r.fulfill({ json: { osm3s: { timestamp_osm_base: '2026-12-04T23:00:00Z' }, elements: OVP.elements }, headers: { 'access-control-allow-origin': '*' } }); });
+  await page.route(/open-meteo/, r => r.fulfill({ json: { current: { temperature_2m: 20, precipitation: 0, wind_speed_10m: 10, wind_direction_10m: 200 } } }));
   await page.route(/brouter\.de\/brouter\/profile/, r => r.fulfill({ json: { profileid: 'custom_test' } }));
   await page.route(/brouter\.de\/brouter\?/, r => r.fulfill({ json: brouterJson, headers: { 'access-control-allow-origin': '*' } }));
   await page.route(/routing\.openstreetmap\.de/, r => r.fulfill({ status: 500, body: 'x' }));
@@ -240,6 +244,21 @@ async function native(browser) {
   ok('scooter: acepta rayitas (2 rayas ≈ 30%, aproximado)', reads.length && reads[reads.length - 1].pct === 30 && reads[reads.length - 1].aprox === 1 && await page.locator('#ntop').isVisible(), JSON.stringify(reads.slice(-2)));
   await page.click('#bEnd'); await page.clock.runFor(500); await page.click('#sumOk').catch(() => {});
   await page.click('[data-veh="bike"]');
+
+  // ciclovía nueva en OSM que BRouter todavía no tiene: el tramo norte (pista) tiene una ciclovía al costado (~5 m)
+  ok('pide las ciclovías actuales a OpenStreetMap al planear', OVP.calls > 0, OVP.calls + ' cuadros');
+  OVP.elements = [{ type: 'way', id: 1, timestamp: '2026-10-03T12:00:00Z', tags: { highway: 'cycleway', name: 'Ciclovía Prueba Norte' }, geometry: [TURN].concat(leg2).map(p => ({ lat: p[0], lon: p[1] + 0.00005 })) },
+    { type: 'way', id: 2, timestamp: '2026-01-01T12:00:00Z', tags: { highway: 'residential', name: 'Calle cruzada', 'cycleway:both': 'lane' }, geometry: [{ lat: -12.0875, lon: -77.0720 }, { lat: -12.0875, lon: -77.0680 }] }];
+  await send(PTS[0], 0);
+  await page.click('#bCycUpd'); await page.clock.runFor(500);
+  await page.waitForFunction(() => /Ciclovía Prueba Norte/.test(document.getElementById('cycBox').textContent), null, { timeout: 10000 });
+  const cb = await page.locator('#cycBox').innerText();
+  ok('Ajustes: lista ciclovías cercanas con tipo y fecha', /Ciclovía Prueba Norte/.test(cb) && /segregada/.test(cb) && /03\/10\/2026/.test(cb) && /04\/12\/2026/.test(cb), cb.replace(/\s+/g, ' ').slice(0, 300));
+  await page.click('[data-fav="ida"]'); await page.waitForSelector('#bGo'); await page.clock.runFor(300);
+  const r1 = await page.locator('#routes').innerText();
+  const card = await page.locator('#routes .r').first().innerText();
+  ok('ruta: detecta la ciclovía nueva (pista → ciclovía, 100%)', /· 100%/.test(card) && /ciclovías nuevas/.test(r1) && /datos al 04\/12\/2026/.test(r1), card.replace(/\s+/g, ' ').slice(0, 260));
+  OVP.elements = [];
   await page.screenshot({ path: path.join(__dirname, 'capturas', 'native.png') });
   ok('sin errores de JavaScript (app)', errors.length === 0, errors.join(' | '));
   await ctx.close();

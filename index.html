@@ -247,6 +247,9 @@ button{cursor:pointer}
     <button class="li" id="bTestVoice"><span>Probar voz</span><span id="voiceMsg">🔊</span></button>
   </div>
 
+  <p class="label">Ciclovías cerca de ti (OpenStreetMap)</p>
+  <div class="group list" id="cycBox"></div>
+
   <p class="label">Registro de viajes (para mejorar la app)</p>
   <div class="group list" id="logBox"></div>
   <p class="muted" style="margin:6px 14px 0">Cada viaje guarda un registro detallado: GPS, brújula, lo que dijo la voz, los recálculos y tus 🚩. Toca uno para compartirlo (correo o WhatsApp a ti mismo) y pásaselo a Claude para revisar fallas.</p>
@@ -357,7 +360,7 @@ function applyTheme(){
 applyTheme();
 (mq.addEventListener?mq.addEventListener('change',applyTheme):mq.addListener(applyTheme));
 document.addEventListener('visibilitychange',applyTheme);
-$('bTheme').onclick=()=>{showCyc=!showCyc;store.set('showCyc',showCyc);if(showCyc)cycLayer.addTo(map);else map.removeLayer(cycLayer);toast(showCyc?'Ciclovías visibles':'Ciclovías ocultas')};
+$('bTheme').onclick=()=>{showCyc=!showCyc;store.set('showCyc',showCyc);if(showCyc)cycLayer.addTo(map);else{map.removeLayer(cycLayer);map.removeLayer(cycVec)}refreshCycVec();toast(showCyc?'Ciclovías visibles':'Ciclovías ocultas')};
 
 /* capas de la ruta */
 const altGroup=L.layerGroup().addTo(map);
@@ -814,7 +817,10 @@ function buildRuns(pts,c,ends){
     if(last&&last.t===t){last.to=c[i];last.i1=i}else runs.push({t,from:c[i-1],to:c[i],i0:i-1,i1:i});
     while(m<ends.length-1&&dist(pts[i],[ends[m].lat,ends[m].lon])<4)m++;
   }
-  // unir tramos muy cortos (< 25 m) al vecino; los peatonales se respetan desde 15 m
+  return mergeRuns(runs);
+}
+// unir tramos muy cortos (< 25 m) al vecino; los peatonales se respetan desde 15 m
+function mergeRuns(runs){
   let changed=true;
   while(changed&&runs.length>1){changed=false;
     for(let k=0;k<runs.length;k++){const r=runs[k],min=r.t==='walk'?15:25;if(r.to-r.from>=min)continue;
@@ -824,6 +830,113 @@ function buildRuns(pts,c,ends){
   }
   return runs;
 }
+/* ---------- ciclovías en vivo desde OpenStreetMap (Overpass) ----------
+   BRouter usa una copia de OSM que puede tener días o semanas; aquí se piden las ciclovías actuales por cuadros de ~2 km
+   (se guardan 7 días). Con eso: (1) cada ruta se revisa y los tramos de "pista" que en realidad van por una ciclovía
+   nueva o dibujada aparte pasan a "ciclovía"; (2) las rutas de OSRM también tienen % de ciclovía; (3) el mapa dibuja las
+   ciclovías con su nombre, tipo y fecha de edición; (4) Ajustes muestra las ciclovías cerca de ti. */
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+const CELL=0.02,CELL_TTL=7*864e5,CYC_RE='^(track|lane|shared_lane|opposite_track|opposite_lane)$';
+const CYC_KIND={seg:'Ciclovía segregada',track:'Ciclovía separada de los autos',lane:'Carril bici pintado',desig:'Vía compartida para bicis',shared:'Carril compartido con autos'};
+const cycCells={};let cycIdx=null;
+function cellsFor(s,w,n,e){const out=[];for(let a=Math.floor(s/CELL);a<=Math.floor(n/CELL);a++)for(let b=Math.floor(w/CELL);b<=Math.floor(e/CELL);b++)out.push(a+','+b);return out}
+function cellGet(k){
+  if(cycCells[k])return cycCells[k];
+  try{const v=JSON.parse(localStorage.getItem('cyc:'+k));if(v&&v.ways){cycCells[k]=v;cycIdx=null;return v}}catch(e){}
+  return null;
+}
+function cycKind(t){
+  if(t.highway==='cycleway')return 'seg';
+  const v=['cycleway','cycleway:both','cycleway:left','cycleway:right'].map(k=>t[k]).filter(Boolean);
+  if(v.some(x=>/track/.test(x)))return 'track';
+  if(v.some(x=>/lane/.test(x)&&!/shared/.test(x)))return 'lane';
+  if(t.bicycle==='designated')return 'desig';
+  if(v.some(x=>/shared/.test(x)))return 'shared';
+  return null;
+}
+function cycPrune(){const ks=Object.keys(localStorage).filter(k=>k.startsWith('cyc:')).map(k=>{try{return[k,JSON.parse(localStorage.getItem(k)).t]}catch(e){return[k,0]}}).sort((a,b)=>a[1]-b[1]);
+  for(const [k] of ks.slice(0,Math.max(10,ks.length-60)))localStorage.removeItem(k)}
+// Un solo pedido por zona (los servidores de Overpass cortan con error 429 si llegan muchos pedidos juntos);
+// la respuesta se reparte en los cuadros que toca cada vía y cada cuadro se guarda aparte.
+async function fetchBox(keys){
+  const ab=keys.map(k=>k.split(',').map(Number)),s=Math.min(...ab.map(x=>x[0]))*CELL,w=Math.min(...ab.map(x=>x[1]))*CELL,n=(Math.max(...ab.map(x=>x[0]))+1)*CELL,e=(Math.max(...ab.map(x=>x[1]))+1)*CELL;
+  const bb=`${s.toFixed(3)},${w.toFixed(3)},${n.toFixed(3)},${e.toFixed(3)}`;
+  const q=`[out:json][timeout:50];(way["highway"="cycleway"](${bb});way["cycleway"~"${CYC_RE}"](${bb});way["cycleway:both"~"${CYC_RE}"](${bb});way["cycleway:left"~"${CYC_RE}"](${bb});way["cycleway:right"~"${CYC_RE}"](${bb});way["bicycle"="designated"](${bb}););out meta geom qt;`;
+  for(const url of OVERPASS){
+    try{
+      const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),30000);
+      const r=await fetch(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:ctl.signal}).finally(()=>clearTimeout(tm));
+      const txt=await r.text();if(!txt.trim().startsWith('{'))continue;   // servidor ocupado: probar el siguiente
+      const j=JSON.parse(txt),base=j.osm3s&&j.osm3s.timestamp_osm_base||null,now=Date.now();
+      const ways=(j.elements||[]).filter(x=>x.type==='way'&&x.geometry&&x.tags).map(x=>({id:x.id,n:x.tags.name||'',k:cycKind(x.tags),ts:(x.timestamp||'').slice(0,10),g:x.geometry.map(p=>[+p.lat.toFixed(6),+p.lon.toFixed(6)])})).filter(x=>x.k);
+      const out={};for(const k of keys)out[k]={t:now,base,ways:[]};
+      for(const wy of ways){const touched=new Set(wy.g.map(p=>Math.floor(p[0]/CELL)+','+Math.floor(p[1]/CELL)));for(const k of touched)if(out[k])out[k].ways.push(wy)}
+      for(const k of keys){cycCells[k]=out[k];try{localStorage.setItem('cyc:'+k,JSON.stringify(out[k]))}catch(x){cycPrune();try{localStorage.setItem('cyc:'+k,JSON.stringify(out[k]))}catch(y){}}}
+      cycIdx=null;return true;
+    }catch(x){}
+  }
+  return false;
+}
+// descarga los cuadros que falten o estén viejos: en zonas de hasta 3×3 cuadros (~6 km), una zona a la vez
+let cycQueue=Promise.resolve();
+function ensureCells(keys,force){
+  const job=cycQueue.then(async()=>{
+    const need=keys.slice(0,40).filter(k=>{const v=cellGet(k);return force||!v||Date.now()-v.t>CELL_TTL});
+    const groups={};for(const k of need){const [a,b]=k.split(',').map(Number),g=Math.floor(a/3)+','+Math.floor(b/3);(groups[g]=groups[g]||[]).push(k)}
+    for(const g of Object.values(groups))await fetchBox(g);
+  });
+  cycQueue=job.catch(()=>{});
+  return job;
+}
+const routeCells=(a,b)=>cellsFor(Math.min(a.lat,b.lat)-0.01,Math.min(a.lon,b.lon)-0.01,Math.max(a.lat,b.lat)+0.01,Math.max(a.lon,b.lon)+0.01);
+// índice de segmentos de ciclovía en celdas de ~220 m para buscar rápido
+function getIdx(){
+  if(cycIdx)return cycIdx;cycIdx=new Map();
+  for(const k in cycCells)for(const w of cycCells[k].ways){
+    if(w.k==='shared')continue;   // carril compartido con autos no cuenta como ciclovía
+    for(let i=0;i<w.g.length-1;i++){
+      const A=w.g[i],B=w.g[i+1],seg=[A,B,bearing(A,B)],n=Math.max(1,Math.ceil(dist(A,B)/100));
+      for(let j=0;j<=n;j++){const gk=Math.floor((A[0]+(B[0]-A[0])*j/n)*500)+','+Math.floor((A[1]+(B[1]-A[1])*j/n)*500);let arr=cycIdx.get(gk);if(!arr)cycIdx.set(gk,arr=[]);if(arr[arr.length-1]!==seg)arr.push(seg)}
+    }
+  }
+  return cycIdx;
+}
+// ¿hay una ciclovía a menos de 14 m y en la misma dirección (no una que cruza)?
+function nearCyc(p,brg){
+  const idx=getIdx(),gx=Math.floor(p[0]*500),gy=Math.floor(p[1]*500),kx=Math.cos(rad(p[0]))*111320,ky=110540;
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const arr=idx.get((gx+dx)+','+(gy+dy));if(!arr)continue;
+    for(const [A,B,b] of arr){
+      const ad=Math.abs(((b-brg)%180+180)%180);if(ad>30&&ad<150)continue;
+      const ax=(A[1]-p[1])*kx,ay=(A[0]-p[0])*ky,bx=(B[1]-p[1])*kx,by=(B[0]-p[0])*ky,ddx=bx-ax,ddy=by-ay,L2=ddx*ddx+ddy*ddy||1e-9;
+      const t=Math.max(0,Math.min(1,-(ax*ddx+ay*ddy)/L2));if(Math.hypot(ax+t*ddx,ay+t*ddy)<14)return true;
+    }}
+  return false;
+}
+// revisa una ruta contra las ciclovías actuales de OSM, en los cuadros ya descargados (si falta alguno, esa parte queda como estaba)
+function refineRoute(r){
+  if(!r||!r.pts||r.pts.length<2||!getIdx().size)return r;
+  const P=r.pts,C=r.cum,have=i=>!!cellGet(Math.floor(P[i][0]/CELL)+','+Math.floor(P[i][1]/CELL));
+  let full=true;for(let i=0;i<P.length;i+=5)if(!have(i)){full=false;break}
+  if(!r.runs&&!full)return r;   // OSRM: solo se le pone % de ciclovía si se conoce todo el camino
+  const orig=new Array(P.length-1).fill('st');if(r.runs)for(const x of r.runs)for(let i=x.i0;i<x.i1&&i<orig.length;i++)orig[i]=x.t;
+  const segT=[];let added=0;
+  for(let i=0;i<P.length-1;i++){
+    let t=orig[i];
+    if(t==='st'&&have(i)){const L=C[i+1]-C[i],n=Math.max(1,Math.round(L/15)),b=bearing(P[i],P[i+1]);let hit=0;
+      for(let j=0;j<n;j++){const f=(j+.5)/n;if(nearCyc([P[i][0]+(P[i+1][0]-P[i][0])*f,P[i][1]+(P[i+1][1]-P[i][1])*f],b))hit++}
+      if(hit/n>=0.6){t='cy';added+=L}}
+    segT.push(t);
+  }
+  r.osmOk=full;r.osmPart=!full;r.osmAdded=(r.osmAdded||0)+added;
+  if(!added&&r.runs)return r;
+  const runs=[];for(let i=0;i<segT.length;i++){const last=runs[runs.length-1];if(last&&last.t===segT[i]){last.to=C[i+1];last.i1=i+1}else runs.push({t:segT[i],from:C[i],to:C[i+1],i0:i,i1:i+1})}
+  r.runs=mergeRuns(runs);
+  r.cyc=r.len?r.runs.filter(x=>x.t==='cy').reduce((s,x)=>s+x.to-x.from,0)/r.len:null;
+  return r;
+}
+const cycBase=()=>{let b=null;for(const k in cycCells)if(cycCells[k].base&&(!b||cycCells[k].base>b))b=cycCells[k].base;return b};
+// "2026-10-03" se muestra tal cual (sin pasar por la zona horaria, que la correría un día); con hora, en hora de Lima
+const fmtDate=iso=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(iso);if(m)return `${m[3]}/${m[2]}/${m[1]}`;return new Date(iso).toLocaleDateString('es-PE',{day:'2-digit',month:'2-digit',year:'numeric'})};
 function dedupePts(a){const o=[];for(const p of a)if(!o.some(q=>dist([p.lat,p.lon],[q.lat,q.lon])<80))o.push(p);return o}
 function placeNodes(nodes,pts,c){
   const out=[];let j=0;
@@ -863,7 +976,7 @@ async function brouter(a,b,profile,alt,via=[]){
     if(ends.length)runs=buildRuns(pts,c,ends);
   }
   nodes=placeNodes(nodes,pts,c);
-  return{pts,cum:c,len:c[c.length-1],ascend:+pr['filtered ascend']||0,cyc:tot?cyc/tot:null,runs,nodes,stepsM,bridgeM,walkM,dangerM,dangerPts:dedupePts(dangerPts),man:geomManeuvers(pts,c),label:LABEL[profile]||'Ruta'};
+  return refineRoute({pts,cum:c,len:c[c.length-1],ascend:+pr['filtered ascend']||0,cyc:tot?cyc/tot:null,runs,nodes,stepsM,bridgeM,walkM,dangerM,dangerPts:dedupePts(dangerPts),man:geomManeuvers(pts,c),label:LABEL[profile]||'Ruta'});
 }
 // hd = tu rumbo actual (grados): OSRM busca una ruta que salga hacia donde ya vas, sin darte media vuelta
 async function osrm(a,b,hd){
@@ -872,7 +985,7 @@ async function osrm(a,b,hd){
   if(!r.ok)throw new Error('osrm');const g=await r.json();
   if(!g.routes||!g.routes.length)throw new Error('osrm');
   return g.routes.slice(0,2).map((rt,k)=>{const pts=rt.geometry.coordinates.map(p=>[p[1],p[0]]);const c=cumDist(pts);
-    return{pts,cum:c,len:c[c.length-1],ascend:0,cyc:null,runs:null,nodes:null,stepsM:null,man:osrmManeuvers(rt.legs[0].steps,pts,c),label:k?'Directa alternativa':'Más directa'}});
+    return refineRoute({pts,cum:c,len:c[c.length-1],ascend:0,cyc:null,runs:null,nodes:null,stepsM:null,man:osrmManeuvers(rt.legs[0].steps,pts,c),label:k?'Directa alternativa':'Más directa'})});
 }
 function similar(r1,r2){
   if(Math.abs(r1.len-r2.len)/Math.max(r1.len,r2.len)>0.03)return false;
@@ -889,11 +1002,16 @@ async function plan(){
   if(dist([a.lat,a.lon],[to.lat,to.lon])<30){showErr('El origen y el destino son el mismo punto.');return}
   const seq=++planSeq;
   $('routes').innerHTML='<div class="group"><div class="loading">Buscando las mejores rutas…</div></div>';setSheet(1);
+  const cellsP=ensureCells(routeCells(a,to));   // ciclovías actuales de OSM, en paralelo con las rutas
   const hb=habitFor(a,to);
   const habit=hb?brouter(a,to,'trekking',0,hb.via.map(([lat,lon])=>({lat,lon}))).then(r=>Object.assign(r,{label:'Tu ruta habitual',habit:true,measured:hb.secs||null})):Promise.reject();
   const res=await Promise.allSettled([habit,brouter(a,to,'max',0),brouter(a,to,'safety',0),brouter(a,to,'safety',1),brouter(a,to,'trekking',0),osrm(a,to)]);
   if(seq!==planSeq)return;
   let list=[];res.forEach(x=>{if(x.status==='fulfilled')list=list.concat(x.value)});
+  // se espera hasta 4 s a las ciclovías de OSM; si no llegan, se usan las de BRouter (la próxima vez ya estarán guardadas)
+  await Promise.race([cellsP,new Promise(r=>setTimeout(r,4000))]);
+  if(seq!==planSeq)return;
+  list.forEach(refineRoute);renderCycBox();
   const uniq=[];for(const r of list)if(!uniq.some(u=>similar(u,r)))uniq.push(r);
   if(!uniq.length){$('routes').innerHTML='';showErr('No se pudo calcular la ruta. Revisa tu conexión.');return}
   scoreRoutes(uniq);
@@ -901,6 +1019,8 @@ async function plan(){
   uniq.sort((x,y)=>y.score-x.score);uniq[0].best=true;
   uniq.reduce((m,r)=>r.min<m.min?r:m,uniq[0]).fast=true;
   routes=uniq.slice(0,5);sel=0;renderRoutes();drawRoutes(true);
+  // si las ciclovías de OSM llegan tarde, se revisan las rutas que ya están en pantalla (mismo orden, % actualizado)
+  cellsP.then(()=>{if(seq!==planSeq||navOn||!routes.length||routes.every(r=>r.osmOk))return;routes.forEach(refineRoute);renderRoutes();drawRoutes(false);renderCycBox()});
 }
 // puntaje: más ciclovía vs. menos tiempo según lo que elijas priorizar; extra = segundos que se suman (p. ej. dar media vuelta)
 function scoreRoutes(list){
@@ -919,7 +1039,8 @@ function renderRoutes(){
   const now=Date.now(),pt=picksTotal();
   const fav=pt>=3?Object.keys(picks).reduce((a,b)=>picks[b]>picks[a]?b:a):null;
   const cs=planA&&to?corridorStats(planA,to):null;
-  $('routes').innerHTML=(cs?`<p class="muted">⏱ Tu promedio en este trayecto: <b>${fmtMin(Math.round(cs.avg/60))}</b> · mejor ${fmtMin(Math.round(cs.best/60))} · ${cs.n} ${cs.n===1?'viaje':'viajes'}</p>`:'')+'<div class="group routes">'+routes.map((r,i)=>{
+  const osm=routes.some(r=>r.osmOk||r.osmPart)&&cycBase();
+  $('routes').innerHTML=(osm?`<p class="muted" style="font-size:13px">🗺 Ciclovías revisadas con OpenStreetMap (datos al ${fmtDate(osm)})${routes.every(r=>r.osmOk)?'':' en parte del camino'}${routes.some(r=>r.osmAdded>50)?' · se encontraron ciclovías nuevas que el buscador de rutas aún no tenía':''}</p>`:'')+(cs?`<p class="muted">⏱ Tu promedio en este trayecto: <b>${fmtMin(Math.round(cs.avg/60))}</b> · mejor ${fmtMin(Math.round(cs.best/60))} · ${cs.n} ${cs.n===1?'viaje':'viajes'}</p>`:'')+'<div class="group routes">'+routes.map((r,i)=>{
     const pct=r.cyc==null?null:Math.round(r.cyc*100);
     const tags=[r.best?'<span class="tag g">Recomendada</span>':'',r.fast?'<span class="tag">Más rápida</span>':'',fav&&r.label===fav?'<span class="tag">Tu preferida</span>':''].join('');
     return `<button class="r${i===sel?' on':''}" data-r="${i}">
@@ -951,6 +1072,55 @@ function paintRoute(r){
   });
   (r.dangerPts||[]).forEach(p=>L.marker([p.lat,p.lon],{icon:nodeIcon('dg')}).bindPopup(`<div class="pop"><b>Rampa o vía rápida</b><small>La ruta pasa por una vía donde no se permite caminar o por una rampa de intercambio. Revisa si es seguro.</small>${svLink(p.lat,p.lon)}</div>`).addTo(segGroup));
 }
+/* mapa de ciclovías: lejos (zoom < 14) la capa de imágenes CyclOSM; de cerca, las ciclovías actuales de OSM dibujadas
+   por la app, tocables (nombre, tipo, fecha de edición). */
+const cycRenderer=L.canvas({padding:.3}),cycVec=L.layerGroup();
+let cycT=null;
+function drawCycVec(keys){
+  cycVec.clearLayers();const seen=new Set();
+  for(const k of keys){const v=cellGet(k);if(!v)continue;
+    for(const w of v.ways){if(w.id!=null){if(seen.has(w.id))continue;seen.add(w.id)}   // una vía que cruza varios cuadros viene en cada uno
+      const st=w.k==='shared'?{color:C_GREEN,weight:3,opacity:.7,dashArray:'4 7'}:{color:C_GREEN,weight:w.k==='seg'?4:3,opacity:.75};
+      L.polyline(w.g,{...st,renderer:cycRenderer}).bindPopup(`<div class="pop"><b>${esc(w.n||'Ciclovía sin nombre')}</b><small>${CYC_KIND[w.k]}${w.ts?' · actualizada en OpenStreetMap el '+fmtDate(w.ts):''}</small>${svLink(w.g[0][0],w.g[0][1])}</div>`).addTo(cycVec);
+    }}
+}
+function refreshCycVec(){
+  clearTimeout(cycT);
+  cycT=setTimeout(async()=>{
+    if(!showCyc||map.getZoom()<14){map.removeLayer(cycVec);if(showCyc&&!map.hasLayer(cycLayer))cycLayer.addTo(map);return}
+    const bb=map.getBounds(),keys=cellsFor(bb.getSouth(),bb.getWest(),bb.getNorth(),bb.getEast());if(keys.length>16)return;
+    if(map.hasLayer(cycLayer))map.removeLayer(cycLayer);
+    if(!map.hasLayer(cycVec))cycVec.addTo(map);
+    drawCycVec(keys);
+    if(keys.some(k=>!cellGet(k))){await ensureCells(keys);drawCycVec(keys);renderCycBox()}
+  },400);
+}
+map.on('moveend zoomend',refreshCycVec);
+document.addEventListener('visibilitychange',refreshCycVec);
+// lista de ciclovías cerca de ti: nombre, tipo, largo y última edición
+function renderCycBox(){
+  const p=me?[me.lat,me.lon]:[map.getCenter().lat,map.getCenter().lng];
+  const keys=cellsFor(p[0]-CELL,p[1]-CELL,p[0]+CELL,p[1]+CELL),g={},seen=new Set();let tot=0,have=0;
+  for(const k of keys){const v=cellGet(k);if(!v)continue;have++;
+    for(const w of v.ways){if(w.k==='shared')continue;if(w.id!=null){if(seen.has(w.id))continue;seen.add(w.id)}const len=cumDist(w.g).pop();tot+=len;
+      const name=w.n||'(sin nombre)',o=g[name]||(g[name]={name,len:0,d:1e9,ts:'',kinds:{}});
+      o.len+=len;o.kinds[w.k]=(o.kinds[w.k]||0)+len;if(w.ts>o.ts)o.ts=w.ts;
+      for(let i=0;i<w.g.length;i+=4)o.d=Math.min(o.d,dist(p,w.g[i]))}}
+  const list=Object.values(g).filter(x=>x.name!=='(sin nombre)'&&x.len>100).sort((a,b)=>a.d-b.d).slice(0,10);
+  const base=cycBase();
+  $('cycBox').innerHTML=(have?`<div class="li"><span>🗺 Datos de OpenStreetMap</span><span>${base?'al '+fmtDate(base):'—'}</span></div><div class="li"><span>🚲 Ciclovías en ~4 km a la redonda</span><span>${fmt(tot)}</span></div>`+
+    list.map(x=>{const k=Object.keys(x.kinds).sort((a,b)=>x.kinds[b]-x.kinds[a])[0];
+      return `<div class="li"><span>${esc(x.name)}<br><small style="color:var(--ink2)">${CYC_KIND[k]} · ${fmt(x.len)}${x.ts?' · editada '+fmtDate(x.ts):''}</small></span><span>${fmt(x.d)}</span></div>`}).join('')
+    :'<div class="li"><span style="color:var(--ink2)">Se cargan al planear una ruta o al acercar el mapa.</span></div>')+
+    '<button class="li" id="bCycUpd"><span>🔄 Actualizar ciclovías ahora</span><span>›</span></button>';
+}
+$('cycBox').addEventListener('click',async e=>{if(!e.target.closest('#bCycUpd'))return;
+  const p=me?[me.lat,me.lon]:[map.getCenter().lat,map.getCenter().lng];
+  toast('Descargando las ciclovías actuales de OpenStreetMap…',3000);
+  await ensureCells(cellsFor(p[0]-CELL,p[1]-CELL,p[0]+CELL,p[1]+CELL),true);
+  renderCycBox();refreshCycVec();toast('Ciclovías actualizadas');
+});
+renderCycBox();
 function drawRoutes(fit){
   altGroup.clearLayers();doneLine.setLatLngs([]);
   routes.forEach((r,i)=>{if(i===sel)return;const l=L.polyline(r.pts,{color:'#8e8e93',weight:6,opacity:.45}).addTo(altGroup);l.on('click',ev=>{L.DomEvent.stop(ev);sel=i;renderRoutes();drawRoutes(false)})});

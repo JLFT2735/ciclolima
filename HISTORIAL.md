@@ -91,6 +91,8 @@ Qué se hizo (detalle técnico en CLAUDE.md):
 7. **Batería del scooter**: escribes el % antes de salir y cada ruta dice "llegas con ~X%". Al llegar escribes el % final y la app aprende el consumo real. **Grin no tiene API pública**: el QR es para desbloquear con su app y no da acceso a la batería.
 8. Ciclovías: `cycleway=separate` ahora cuenta como ciclovía.
 9. Versión 6 instalada desde la laptop del trabajo, que ya tiene Sideloadly y Apple Mobile Device Support. El bundle es el mismo (`pe.ciclolima.app.J8FK4K32PH`), así que se conservaron los datos. Vence alrededor del 11 de diciembre.
+11. **Pregunta de batería al empezar** cada viaje en scooter (versión 8, instalada). Acepta % exacto o rayitas.
+12. **Ciclovías más actualizadas**: la app ahora lee las ciclovías de OpenStreetMap en vivo, revisa cada ruta, las dibuja en el mapa y muestra en Ajustes las que hay cerca. Con datos reales, las rutas directas pasaron de "sin datos" a 15–17% de ciclovía. Los servidores de Overpass estaban saturados ese día; por eso hay espera, una zona por vez y revisión tardía.
 10. **Batería estimada automática** (pedido: "conéctate al scooter"). Grin no permite leer la batería, así que la app lleva su propio odómetro (aprende navegando y grabando) y descuenta lo recorrido. Cada vez que el usuario escribe el % real, aprende el consumo. Tiene botón "Lo cargué al 100%" y la voz dice con cuánto llegas. Según grinlatam.com los planes ahora son "desde S/ 149,90".
 - En esta laptop se instaló Node 26 con winget. npm necesita `--registry=https://registry.npmjs.org/`.
 
