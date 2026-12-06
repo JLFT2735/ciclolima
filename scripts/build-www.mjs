@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'no
 
 rmSync('www', { recursive: true, force: true });
 mkdirSync('www');
-for (const f of ['manifest.json', 'icon-192.png', 'icon-512.png']) copyFileSync(f, `www/${f}`);
+for (const f of ['manifest.json', 'icon-192.png', 'icon-512.png', 'ciclovias-fotos.json']) copyFileSync(f, `www/${f}`);
 
 // capacitor.js da window.Capacitor.registerPlugin sin necesitar un bundler
 copyFileSync('node_modules/@capacitor/core/dist/capacitor.js', 'www/capacitor.js');

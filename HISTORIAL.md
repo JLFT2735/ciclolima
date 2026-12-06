@@ -175,3 +175,9 @@ Estas notas estaban en la memoria local de Claude Code. En la otra laptop no exi
 - Tres registros: (1) la app se cerró a los 11 min y se perdió el viaje; (2) segunda mitad; (3) vuelta con 28 recálculos, muchos con media vuelta, aunque la vuelta fue 96% por el camino de la ida.
 - Arreglos: continuar el viaje tras un cierre, GPS que se reinicia solo, recálculo que no insiste, aprendizaje por calles y por gusto. La causa exacta del cierre no se sabe (haría falta el informe de iOS: Ajustes → Privacidad → Análisis → Datos de análisis).
 - Ciclovías: lo que decía la app coincide ~94% con OSM, así que parte de los errores pueden ser del mapa. Se agregó corregir tocando el cartel. El usuario pidió revisar todo Lima con Street View: no se hizo (términos de Google). Se cruzó OSM con la lista oficial por nombre de calle: "no aparece" puede ser solo otro nombre.
+
+## ñ) Base propia de ciclovías con fotos de la calle (6-dic-2026)
+- Se cruzaron las ciclovías de OSM (~422 km) con Mapillary: primero las bicicletas pintadas y señales que detecta solo; luego se miraron fotos de los tramos sin marca, en dos rondas (la segunda, 375 tramos con hasta 3 fotos).
+- Resultado: 278 km confirmados (173 por marca + 105 por foto), 4,4 km donde en la foto de frente no se ve ciclovía, 45 km donde las fotos no permiten saberlo y 94 km sin foto útil. No se miraron una por una todas las fotos de Lima (~471 000).
+- En la zona del usuario: 94 km de 111 confirmados.
+- La app muestra «Posible ciclovía» en lo no confirmado y agrega 3 tramos que OSM no tiene (Avenida del Río y dos en La Molina).

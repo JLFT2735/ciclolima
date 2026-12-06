@@ -25,7 +25,11 @@ const brouterJson = { type: 'FeatureCollection', features: [{ type: 'Feature', p
 
 // OpenStreetMap en vivo (Overpass): vacío salvo en la prueba de "ciclovía nueva"
 const OVP = { elements: [], calls: 0 };
+// ciclovías vistas en fotos: en las pruebas, todo confirmado salvo que se diga otra cosa (FOT.json)
+const FOT = { json: null };
+const celdas = pts => { const o = new Set(); for (let i = 1; i < pts.length; i++) for (let k = 0; k <= 40; k++) { const f = k / 40; o.add(Math.round((pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f) * 2500) + ',' + Math.round((pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f) * 2500)); } return [...o].flatMap(c => c.split(',').map(Number)); };
 async function mockNet(page) {
+  await page.route(/ciclovias-fotos.json/, r => r.fulfill({ json: FOT.json || { meses: { '2025-07': celdas(PTS) }, extra: [], area: [-12.3, -77.2, -11.8, -76.8], revisado: '2026-12-06' } }));
   await page.route(/overpass-api\.de|maps\.mail\.ru|overpass\.kumi/, r => { OVP.calls++; r.fulfill({ json: { osm3s: { timestamp_osm_base: '2026-12-04T23:00:00Z' }, elements: OVP.elements }, headers: { 'access-control-allow-origin': '*' } }); });
   await page.route(/open-meteo/, r => r.fulfill({ json: { current: { temperature_2m: 20, precipitation: 0, wind_speed_10m: 10, wind_direction_10m: 200 } } }));
   await page.route(/brouter\.de\/brouter\/profile/, r => r.fulfill({ json: { profileid: 'custom_test' } }));
@@ -433,12 +437,53 @@ async function web(browser) {
   await ctx.close();
 }
 
+// base de fotos: lo no visto en fotos sale como "posible ciclovía"; tu corrección manda; las agregadas cuentan como ciclovía
+async function fotosT(browser) {
+  const fs = require('fs'), srv = require('http').createServer((q, s) => { const f = REPO + '/www' + (q.url.split('?')[0] === '/' ? '/index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { s.statusCode = 404; return s.end(); } s.setHeader('content-type', f.endsWith('.html') ? 'text/html' : f.endsWith('.json') ? 'application/json' : 'application/octet-stream'); s.end(fs.readFileSync(f)); });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r)); const url = 'http://127.0.0.1:' + srv.address().port + '/';
+  const area = [-12.3, -77.2, -11.8, -76.8], half = Math.floor(leg1.length / 2), errors = [];
+  const abrir = async json => {
+    FOT.json = json; const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: HOME[0], longitude: HOME[1] }, permissions: ['geolocation'] });
+    const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message)); await page.route(/capacitor\.js$/, r => r.fulfill({ contentType: 'application/javascript', body: '' })); await mockNet(page);
+    await page.addInitScript(() => { window.__say = []; const o = speechSynthesis.speak.bind(speechSynthesis); speechSynthesis.speak = u => { window.__say.push(u.text); o(u); }; });
+    return { ctx, page };
+  };
+  const ir = async page => { await page.goto(url); await page.waitForTimeout(1200); await page.click('[data-fav="ida"]'); await page.waitForSelector('#bGo', { timeout: 10000 }); await page.waitForTimeout(1200); await page.click('#bGo'); await page.waitForTimeout(700); };
+  const cartel = async (ctx, page, i) => { await ctx.setGeolocation({ latitude: PTS[i][0], longitude: PTS[i][1] }); await page.waitForTimeout(700); return page.locator('#lane').innerText(); };
+  try {
+    // primera mitad vista en fotos, segunda no
+    let { ctx, page } = await abrir({ meses: { '2025-07': celdas(leg1.slice(0, half + 1)) }, extra: [], area }); await ir(page);
+    const a = await cartel(ctx, page, 4), b = await cartel(ctx, page, half + 6);
+    ok('fotos: la parte vista sale como ciclovía', /Ciclovía/.test(a) && !/Posible/.test(a), a);
+    ok('fotos: la parte sin confirmar sale como posible', /Posible ciclovía/.test(b), b);
+    // tu corrección manda
+    await ctx.close(); ({ ctx, page } = await abrir({ meses: {}, extra: [], area }));
+    const cs = celdas(leg1), mio = {}; for (let i = 0; i < cs.length; i += 2) mio[cs[i] + ',' + cs[i + 1]] = ['cy', 90, Date.now()];
+    await page.addInitScript(m => localStorage.setItem('mapa', m), JSON.stringify(mio)); await ir(page); const c = await cartel(ctx, page, half + 6);
+    ok('fotos: si tú confirmaste la ciclovía, ya no es posible', /Ciclovía/.test(c) && !/Posible/.test(c), c);
+    await ctx.close();
+    // nada visto: avisa al empezar
+    ({ ctx, page } = await abrir({ meses: {}, extra: [], area })); await ir(page);
+    const s = await page.evaluate(() => window.__say.join(' | ')); ok('fotos: la voz dice "una posible ciclovía" al empezar', /Empiezas por una posible ciclovía/.test(s), s); await ctx.close();
+    // ciclovía agregada que OpenStreetMap no tiene: se usa en la ruta
+    OVP.elements = [{ type: 'way', id: 1, tags: { highway: 'cycleway', name: 'Prueba' }, geometry: leg1.map(p => ({ lat: p[0], lon: p[1] })) }];
+    ({ ctx, page } = await abrir({ meses: { '2025-11': celdas(PTS) }, extra: [{ n: 'Agregada', ts: '2025-11', g: [TURN, END] }], area })); await ir(page);
+    const e = await cartel(ctx, page, leg1.length + 5); ok('fotos: la ciclovía agregada cuenta en la ruta', /Ciclovía/.test(e) && !/Sin|Posible/.test(e), e);
+    OVP.elements = []; await ctx.close();
+    // archivo de verdad
+    ({ ctx, page } = await abrir(null)); await page.unroute(/ciclovias-fotos.json/); await page.goto(url); await page.waitForTimeout(1200);
+    const n = await page.evaluate(async () => { const j = await (await fetch('ciclovias-fotos.json')).json(); return [Object.values(j.meses).reduce((a, m) => a + m.length / 2, 0), j.extra.length]; }); ok('fotos: la base real va en la app', n[0] > 6000 && n[1] === 3, JSON.stringify(n)); await ctx.close();
+    ok('fotos: sin errores de JavaScript', errors.length === 0, errors.join(' | '));
+  } finally { FOT.json = null; OVP.elements = []; srv.close(); }
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge' });
   try { await native(browser); } catch (e) { ok('prueba app terminó sin excepción', false, e.message); }
   try { await web(browser); } catch (e) { ok('prueba web terminó sin excepción', false, e.message); }
   try { taste(); } catch (e) { ok('prueba de gusto terminó sin excepción', false, e.message); }
   try { await crash(browser); } catch (e) { ok('prueba de cierre terminó sin excepción', false, e.message); }
+  try { await fotosT(browser); } catch (e) { ok('prueba de fotos terminó sin excepción', false, e.message); }
   try { await slow(browser); } catch (e) { ok('prueba servidor lento terminó sin excepción', false, e.message); }
   await browser.close();
   for (const r of results) console.log(r[0], '-', r[1], r[2] ? '  [' + String(r[2]).slice(0, 300) + ']' : '');

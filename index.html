@@ -488,7 +488,7 @@ input[type=number]{-moz-appearance:textfield}
   <div class="sp sub" data-page="cyc" aria-hidden="true">
     <div class="sbar"><button class="sback" aria-label="Volver a Ajustes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Ajustes</button><b>Ciclovías cerca de ti</b><span></span></div>
     <div class="sscroll">
-      <p class="muted" style="margin:4px 6px 12px">Datos en vivo de OpenStreetMap: así la app sabe qué tramos de tu ruta son ciclovía.</p>
+      <p class="muted" style="margin:4px 6px 12px">Datos en vivo de OpenStreetMap, comparados con fotos de la calle de 2024 en adelante (Mapillary, CC BY-SA). Lo que no se pudo confirmar sale como «posible ciclovía».</p>
       <div class="group list" id="cycBox"></div>
     </div>
   </div>
@@ -1180,10 +1180,37 @@ function ensureCells(keys,force){
   return job;
 }
 const routeCells=(a,b)=>cellsFor(Math.min(a.lat,b.lat)-0.01,Math.min(a.lon,b.lon)-0.01,Math.max(a.lat,b.lat)+0.01,Math.max(a.lon,b.lon)+0.01);
+/* Ciclovías vistas en fotos (ciclovias-fotos.json): celdas de ~45 m donde se vio la ciclovía en fotos de la calle (Mapillary)
+   de 2024 o después → mes de la foto. Lo que está en OpenStreetMap pero no en fotos se anuncia como "posible ciclovía".
+   "extra" = ciclovías que se ven en fotos y OpenStreetMap no tiene como ciclovía. */
+let fotos=null;
+fetch('ciclovias-fotos.json').then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.meses)return;
+  const c=new Map();for(const m in j.meses){const a=j.meses[m];for(let i=0;i<a.length;i+=2)c.set(a[i]+','+a[i+1],m)}
+  fotos={c,area:j.area,extra:(j.extra||[]).map(w=>({...w,k:'track'})),rev:j.revisado};cycIdx=null;
+  for(const r of [...(routes||[]),route])if(r&&r.runs)markFotos(r);refreshCycVec();
+}).catch(()=>{});
+function fotoAt(p){if(!fotos)return null;let best=null;
+  for(const k of nearCells(ckey(p[0],p[1]))){const m=fotos.c.get(k);if(!m)continue;const [a,b]=k.split(',').map(Number);if(dist(p,[a/CK,b/CK])<=40&&(!best||m>best))best=m}
+  return best}
+const fotoMes=m=>{const [y,n]=m.split('-');return ['ene','feb','mar','abr','may','jun','jul','ago','set','oct','nov','dic'][n-1]+' '+y};
+// marca las partes de ciclovía no confirmadas ni por fotos ni por ti: x.qs = [[desde,hasta]…] en metros de ruta, de 80 m o más
+// (o el tramo entero si es corto y nada está confirmado). Un hueco corto entre partes confirmadas no cuenta como duda.
+function markFotos(r){
+  if(!r||!r.runs||!r.pts)return r;
+  for(const x of r.runs){delete x.q;delete x.qs;if(x.t!=='cy'||!fotos)continue;const qs=[];let d=r.cum[x.i0];
+    for(let i=x.i0;i<x.i1&&i<r.pts.length-1;i++){const A=r.pts[i],B=r.pts[i+1],b=bearing(A,B),c=Math.max(1,Math.round(dist(A,B)/25));
+      for(let j=0;j<c;j++){const f=(j+.5)/c,p=[A[0]+(B[0]-A[0])*f,A[1]+(B[1]-A[1])*f],z=fotos.area,e=r.cum[i]+(r.cum[i+1]-r.cum[i])*(j+1)/c,l=qs[qs.length-1];
+        if(!(p[0]<z[0]||p[0]>z[2]||p[1]<z[1]||p[1]>z[3]||fotoAt(p)||mapaAt(p,b)==='cy')){if(l&&l[1]>=d-1)l[1]=e;else qs.push([d,e])}
+        d=e}}
+    const k=qs.filter(q=>q[1]-q[0]>=Math.min(80,(x.to-x.from)*.6));if(k.length){x.qs=k;x.q=qAt(x,x.from+10)}}
+  return r;
+}
+const qAt=(x,at)=>!!(x.qs&&x.qs.some(q=>at>=q[0]-1&&at<=q[1]+1));
+const fotoTxt=w=>{if(!fotos)return '';const m=fotoAt(w.g[w.g.length>>1]);return m?'<br>📷 Vista en foto: '+fotoMes(m):'<br>❔ Sin confirmar con fotos recientes'};
 // índice de segmentos de ciclovía en celdas de ~220 m para buscar rápido
 function getIdx(){
   if(cycIdx)return cycIdx;cycIdx=new Map();
-  for(const k in cycCells)for(const w of cycCells[k].ways){
+  for(const L0 of [...Object.values(cycCells).map(c=>c.ways),fotos?fotos.extra:[]])for(const w of L0){
     if(w.k==='shared')continue;   // carril compartido con autos no cuenta como ciclovía
     for(let i=0;i<w.g.length-1;i++){
       const A=w.g[i],B=w.g[i+1],seg=[A,B,bearing(A,B)],n=Math.max(1,Math.ceil(dist(A,B)/100));
@@ -1229,7 +1256,7 @@ function applyMapa(r){
    Se apaga solo a los 2 km, al recalcular o al terminar. */
 let fix=null;
 function fixStop(){if(!fix)return;const f=fix;fix=null;store.set('mapa',mapa);logEv('correccion-fin',{t:f.t,m:Math.round(f.m)});renderCycBox();
-  if(route){applyMapa(route);paintRoute(route);announced={}}toast(`Guardado: ${fmt(f.m)} ${f.t==='cy'?'con':'sin'} ciclovía`,3000)}
+  if(route){markFotos(applyMapa(route));paintRoute(route);announced={}}toast(`Guardado: ${fmt(f.m)} ${f.t==='cy'?'con':'sin'} ciclovía`,3000)}
 function fixTick(brg){
   if(!fix||!me||!(me.acc<25))return;const p=[me.lat,me.lon];
   if(fix.last){const d=dist(fix.last,p);if(d<12)return;const b=bearing(fix.last,p);fix.m+=d;for(const k of cellsAlong([fix.last,p]))mapa[k]=[fix.t,Math.round(b),new Date().toISOString().slice(0,10)]}
@@ -1245,7 +1272,7 @@ $('lane').onclick=()=>{
   say(fix.t==='cy'?'Anotado: aquí sí hay ciclovía. Toca otra vez donde termine.':'Anotado: aquí no hay ciclovía. Toca otra vez donde empiece.',{force:true,urgent:true});
   fixTick(n.brg);navTick();
 };
-function refineRoute(r){return applyMapa(refineOsm(r))}
+function refineRoute(r){return markFotos(applyMapa(refineOsm(r)))}
 function refineOsm(r){
   if(!r||!r.pts||r.pts.length<2||!getIdx().size)return r;
   const P=r.pts,C=r.cum,have=i=>!!cellGet(Math.floor(P[i][0]/CELL)+','+Math.floor(P[i][1]/CELL));
@@ -1433,7 +1460,7 @@ function paintRoute(r){
     const seg=r.pts.slice(x.i0,x.i1+1),mid=seg[Math.floor(seg.length/2)];
     const st=x.t==='cy'?{color:C_GREEN,weight:7,opacity:1,lineCap:'round'}:x.t==='walk'?{color:C_PURPLE,weight:7,opacity:1,dashArray:'2 9',lineCap:'round'}:{color:C_ORANGE,weight:7,opacity:1,dashArray:'1 11',lineCap:'round'};
     const l=L.polyline(seg,st).addTo(segGroup);
-    const label=x.t==='cy'?'Ciclovía':x.t==='walk'?'Tramo peatonal: bájate y camina':'Pista sin ciclovía';
+    const label=x.t==='cy'?(x.qs?`Ciclovía · ${fmt(x.qs.reduce((a,q)=>a+q[1]-q[0],0))} sin confirmar con fotos`:'Ciclovía'):x.t==='walk'?'Tramo peatonal: bájate y camina':'Pista sin ciclovía';
     l.bindPopup(`<div class="pop"><b>${label}</b><small>${fmt(x.to-x.from)}</small>${svLink(mid[0],mid[1])}</div>`);
     if(x.t!=='cy')L.polyline(seg,{color:x.t==='walk'?C_PURPLE:C_ORANGE,weight:3,opacity:.9,interactive:false}).addTo(segGroup);
   });
@@ -1445,10 +1472,11 @@ const cycRenderer=L.canvas({padding:.3}),cycVec=L.layerGroup();
 let cycT=null;
 function drawCycVec(keys){
   cycVec.clearLayers();const seen=new Set();
+  if(fotos)for(const w of fotos.extra)L.polyline(w.g,{color:C_GREEN,weight:4,opacity:.75,renderer:cycRenderer}).bindPopup(`<div class="pop"><b>${esc(w.n)}</b><small>Agregada por CicloLima${fotoTxt(w)}</small></div>`).addTo(cycVec);
   for(const k of keys){const v=cellGet(k);if(!v)continue;
     for(const w of v.ways){if(w.id!=null){if(seen.has(w.id))continue;seen.add(w.id)}   // una vía que cruza varios cuadros viene en cada uno
       const st=w.k==='shared'?{color:C_GREEN,weight:3,opacity:.7,dashArray:'4 7'}:{color:C_GREEN,weight:w.k==='seg'?4:3,opacity:.75};
-      L.polyline(w.g,{...st,renderer:cycRenderer}).bindPopup(`<div class="pop"><b>${esc(w.n||'Ciclovía sin nombre')}</b><small>${CYC_KIND[w.k]}${w.ts?' · actualizada en OpenStreetMap el '+fmtDate(w.ts):''}</small>${svLink(w.g[0][0],w.g[0][1])}</div>`).addTo(cycVec);
+      L.polyline(w.g,{...st,renderer:cycRenderer}).bindPopup(`<div class="pop"><b>${esc(w.n||'Ciclovía sin nombre')}</b><small>${CYC_KIND[w.k]}${w.ts?' · actualizada en OpenStreetMap el '+fmtDate(w.ts):''}${fotoTxt(w)}</small>${svLink(w.g[0][0],w.g[0][1])}</div>`).addTo(cycVec);
     }}
 }
 function refreshCycVec(){
@@ -1841,7 +1869,7 @@ function startNav(){
   logStart('nav');logRoute('inicio',route);navOpts={list:routes.slice(),chosen:route,from:0};lastEta=0;navSave(true);
   navShow();
   let msg='Vamos. Llegada estimada a las '+sayClock(Date.now()+route.min*60000)+'. ';
-  if(route.runs){const r0=route.runs[0];msg+=r0.t==='cy'?'Empiezas por ciclovía. ':r0.t==='walk'?`Empiezas por un tramo peatonal de ${sayDist(r0.to-r0.from)}. `:`Empiezas sin ciclovía, por la pista, durante ${sayDist(r0.to-r0.from)}. `}
+  if(route.runs){const r0=route.runs[0];msg+=r0.t==='cy'?`Empiezas por ${r0.q?'una posible ':''}ciclovía. `:r0.t==='walk'?`Empiezas por un tramo peatonal de ${sayDist(r0.to-r0.from)}. `:`Empiezas sin ciclovía, por la pista, durante ${sayDist(r0.to-r0.from)}. `}
   if(route.man[0])msg+='Luego, '+route.man[0].t.toLowerCase()+'.';
   // scooter: con cuánta batería llegas y si alcanza para volver
   if(vehicle==='scooter'&&battNowPct()!=null){
@@ -2263,16 +2291,16 @@ function navTick(){
   if(k!=null){
     const cur=route.runs[k],left=cur.to-n.along,lane=$('lane');fixTick(n.brg);navLane=fix?fix.t:cur.t;$('ntop').dataset.lane=navLane;
     lane.style.display='block';lane.className=cur.t;
-    lane.textContent=(cur.t==='cy'?'🚲 Ciclovía':cur.t==='walk'?'🚶 Bájate y camina':'⚠ Sin ciclovía')+(k<route.runs.length-1?' · '+fmt(left):'');
+    lane.textContent=(cur.t==='cy'?(qAt(cur,n.along)?'🚲 Posible ciclovía':'🚲 Ciclovía'):cur.t==='walk'?'🚶 Bájate y camina':'⚠ Sin ciclovía')+(k<route.runs.length-1?' · '+fmt(left):'');
     if(fix){lane.className=fix.t;lane.textContent=`✏️ ${fix.t==='cy'?'Aquí SÍ hay':'Aquí NO hay'} ciclovía · toca donde termina`}
     const nx=route.runs[k+1];
     if(nx&&!fix&&!(nx.t==='walk'&&route.len-nx.from<60)){
       const nl=fmt(nx.to-nx.from).replace(',',' coma ');
       const nlen=sayDist(nx.to-nx.from);
       if(left<=Math.max(120,v/3.6*15)&&left>50&&!announced['rf'+k]){announced['rf'+k]=1;
-        say(nx.t==='cy'?`En ${sayDist(left)} empieza la ciclovía.`:nx.t==='walk'?`En ${sayDist(left)} hay un tramo peatonal de ${nlen}. Tendrás que bajarte y caminar.`:`En ${sayDist(left)} termina la ciclovía. Luego ${nlen} sin ciclovía, por la pista.`)}
+        say(nx.t==='cy'?(nx.q?`En ${sayDist(left)} empieza una posible ciclovía, sin confirmar.`:`En ${sayDist(left)} empieza la ciclovía.`):nx.t==='walk'?`En ${sayDist(left)} hay un tramo peatonal de ${nlen}. Tendrás que bajarte y caminar.`:`En ${sayDist(left)} termina la ciclovía. Luego ${nlen} sin ciclovía, por la pista.`)}
       if(left<=15&&!announced['rn'+k]){announced['rn'+k]=1;announced['rf'+k]=1;
-        say(nx.t==='cy'?(cur.t==='walk'?'Ya puedes subir a la bici. Entra a la ciclovía.':'Entra a la ciclovía.'):nx.t==='walk'?'Bájate de la bici y camina por la vereda.':(cur.t==='walk'?'Ya puedes subir a la bici. Sigue por la pista con cuidado.':'Termina la ciclovía. Ten cuidado con los autos.'),{urgent:true})}
+        say(nx.t==='cy'?(cur.t==='walk'?'Ya puedes subir a la bici. ':'')+(nx.q?'Aquí debería haber ciclovía. Fíjate si está.':'Entra a la ciclovía.'):nx.t==='walk'?'Bájate de la bici y camina por la vereda.':(cur.t==='walk'?'Ya puedes subir a la bici. Sigue por la pista con cuidado.':'Termina la ciclovía. Ten cuidado con los autos.'),{urgent:true})}
     }
   }
   // rampas / vías rápidas
