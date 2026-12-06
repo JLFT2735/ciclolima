@@ -170,3 +170,8 @@ Estas notas estaban en la memoria local de Claude Code. En la otra laptop no exi
 ## m) Búsqueda de rutas más rápida y cámara como Google Maps (5-dic-2026)
 - "Se demora mucho": medido, BRouter/OSRM responden en 1–1,5 s pero la app esperaba al más lento y hasta 4 s más a las ciclovías de Overpass. Ahora las rutas salen apenas llegan (~1 s) y las demás se suman.
 - Video de Google Maps: al elegir destino la cámara vuela y encuadra toda la ruta, con globos de tiempo. Implementado con `flyToBounds`, globos tocables, pin que cae y tarjetas de carga.
+
+## n) Viaje real: cierre, GPS, ruta de vuelta y ciclovías (6-dic-2026)
+- Tres registros: (1) la app se cerró a los 11 min y se perdió el viaje; (2) segunda mitad; (3) vuelta con 28 recálculos, muchos con media vuelta, aunque la vuelta fue 96% por el camino de la ida.
+- Arreglos: continuar el viaje tras un cierre, GPS que se reinicia solo, recálculo que no insiste, aprendizaje por calles y por gusto. La causa exacta del cierre no se sabe (haría falta el informe de iOS: Ajustes → Privacidad → Análisis → Datos de análisis).
+- Ciclovías: lo que decía la app coincide ~94% con OSM, así que parte de los errores pueden ser del mapa. Se agregó corregir tocando el cartel. El usuario pidió revisar todo Lima con Street View: no se hizo (términos de Google). Se cruzó OSM con la lista oficial por nombre de calle: "no aparece" puede ser solo otro nombre.

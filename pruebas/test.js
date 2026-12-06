@@ -330,6 +330,80 @@ async function slow(browser) {
   await ctx.close();
 }
 
+// gusto: si no sigues la ruta propuesta y haces el camino de otra opción, aprende qué te importa más
+function taste() {
+  const src = require('fs').readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const get = n => { const i = src.indexOf('function ' + n + '('); let d = 0, j = src.indexOf('{', i); for (; j < src.length; j++) { if (src[j] === '{') d++; if (src[j] === '}' && !--d) break; } return src.slice(i, j + 1); };
+  const f = new Function('slow', `const R=6371000,rad=x=>x*Math.PI/180;${get('dist')}${get('cumDist')}${get('segDist')}${get('voteFrom')}
+    const mk=(p,min,cyc)=>({pts:p,cum:cumDist(p),min,cyc});const A=[-12.1,-77.03],N=[-12.09,-77.03],W=[-12.1,-77.04];
+    const north=mk([A,N],slow?30:20,slow?.9:.1),west=mk([A,W],slow?20:30,slow?.1:.9);let navOpts={list:[north,west],chosen:north,from:0};
+    const T={path:[0,1,2,3,4,5,6,7,8,9].map(k=>[-12.1,-77.03-k*.0003])};voteFrom(T);return T.votes;`);
+  ok('gusto: te fuiste por la más rápida → pesa más el tiempo', f(true) === 1, String(f(true)));
+  ok('gusto: te fuiste por la de más ciclovía → pesa menos el tiempo', f(false) === -1, String(f(false)));
+}
+
+// viaje real del 6-dic: la app se cerró a mitad del viaje (se perdió todo) y al abrir el GPS no respondía
+async function crash(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.route(/capacitor\.js$/, r => r.fulfill({ contentType: 'application/javascript', body: '' }));
+  await mockNet(page);
+  await page.clock.install({ time: new Date('2026-12-06T09:00:00-05:00') });
+  await page.addInitScript(() => {
+    const log = window.__log = { spoken: [], watchers: [], removed: [], files: [] }; let wid = Math.floor(Math.random() * 1e6);
+    const px = o => new Proxy(o, { get: (t, k) => k in t ? t[k] : k === 'then' ? undefined : async () => ({ files: [], keys: [], voices: [], remove() {} }) });
+    const plugins = { Preferences: px({}), Share: px({}), Filesystem: px({ writeFile: async o => { log.files.push(o); return {}; } }), Voz: px({ speak: async o => { log.spoken.push(o.text); } }),
+      BackgroundGeolocation: { addWatcher: async (opt, cb) => { const id = 'w' + (++wid); log.watchers.push({ id, opt }); window.__geoCb = cb; return id; }, removeWatcher: async ({ id }) => { log.removed.push(id); } } };
+    window.Capacitor = { isNativePlatform: () => true, registerPlugin: n => plugins[n] };
+  });
+  const L = () => page.evaluate(() => window.__log), ls = k => page.evaluate(k => JSON.parse(localStorage.getItem(k) || 'null'), k);
+  const send = (p, spd = 5) => page.evaluate(([la, lo, s]) => window.__geoCb({ latitude: la, longitude: lo, accuracy: 6, speed: s, bearing: null, time: Date.now() }), [p[0], p[1], spd]);
+  await page.goto('file:///' + REPO + '/www/index.html'); await page.clock.runFor(1500);
+  // GPS mudo: se reinicia solo
+  const w0 = (await L()).watchers.length; await page.clock.runFor(22000);
+  const l1 = await L();
+  ok('GPS: si no llegan posiciones se reinicia solo', l1.watchers.length > w0 && l1.removed.length > 0, w0 + ' → ' + l1.watchers.length);
+  ok('GPS: acepta tu posición aunque estés quieto', l1.watchers.every(w => w.opt.stale === true && w.opt.distanceFilter === 0));
+  await send(PTS[0], 0); await page.clock.runFor(500);
+  await page.click('[data-fav="ida"]'); await page.waitForSelector('#bGo'); await page.clock.runFor(1500);
+  await page.evaluate(() => document.getElementById('bGo').click()); await page.clock.runFor(500);
+  const half = Math.floor(PTS.length / 2);
+  for (let i = 0; i < half; i++) { await page.clock.runFor(8000); await send(PTS[i]); }
+  // "aquí NO hay ciclovía": tocar el cartel, avanzar y volver a tocarlo
+  const lane0 = await page.locator('#lane').innerText();
+  await page.evaluate(() => document.getElementById('lane').click()); const lane1 = await page.locator('#lane').innerText();
+  for (let i = half; i < half + 3; i++) { await page.clock.runFor(8000); await send(PTS[i]); }
+  await page.evaluate(() => document.getElementById('lane').click()); await page.clock.runFor(300);
+  const mp = await ls('mapa');
+  ok('corregir ciclovía tocando el cartel', /Ciclovía/.test(lane0) && /Aquí NO hay/.test(lane1) && mp && Object.values(mp).length >= 2 && Object.values(mp).every(m => m[0] === 'st'), lane0 + ' → ' + lane1 + ' · ' + (mp && Object.keys(mp).length) + ' celdas');
+  ok('la corrección cambia el cartel al volver a pasar', await (async () => { await page.clock.runFor(2000); await send(PTS[half + 1]); return /Sin ciclovía/.test(await page.locator('#lane').innerText()); })(), await page.locator('#lane').innerText());
+  await page.clock.runFor(3000);
+  const before = await ls('navDraft'), gid = await page.evaluate(() => localStorage.getItem('geoId'));
+  // iOS cierra la app
+  await page.reload(); await page.clock.runFor(3000);
+  const l2 = await L();
+  ok('cierre: al abrir sigue navegando el mismo viaje', await page.locator('#ntop').isVisible() && l2.spoken.some(t => /Sigo con tu viaje/.test(t)), l2.spoken.join(' | '));
+  ok('cierre: apaga el GPS huérfano y pide uno en segundo plano', l2.removed.includes(gid) && !!l2.watchers[l2.watchers.length - 1].opt.backgroundMessage);
+  for (let i = half; i < PTS.length; i++) { await page.clock.runFor(8000); await send(PTS[i]); }
+  // termina a mano a unos metros del destino
+  if (await page.locator('#nbot').isVisible()) await page.evaluate(() => document.getElementById('bEnd').click());
+  await page.clock.runFor(4000);
+  const tr = (await ls('trips'))[0], calles = await ls('calles');
+  ok('cierre: el viaje completo queda guardado (antes y después)', tr && before.trip.dist > 500 && tr.dist > before.trip.dist * 1.5, before.trip.dist.toFixed(0) + ' m antes, ' + (tr && tr.dist) + ' m en total');
+  ok('aprende las calles por donde pasaste', calles && Object.values(calles).filter(c => c[0] > 0).length > 30, calles && Object.keys(calles).length + ' celdas');
+  ok('cierre: al terminar borra el borrador', (await ls('navDraft')) === null);
+  // se cerró hace 40 min: pregunta
+  before.ts = await page.evaluate(() => Date.now() - 2400000);
+  await page.evaluate(([d, r]) => { localStorage.setItem('navDraft', JSON.stringify(d)); localStorage.setItem('navRoute', JSON.stringify(r)); }, [before, { pts: PTS, cum: PTS.map((_, i) => i * 50), len: PTS.length * 50, man: [], runs: null, nodes: null, label: 'x' }]);
+  await page.reload(); await page.clock.runFor(3000);
+  ok('cierre viejo: pregunta si continuar o guardar', await page.locator('#resSheet').isVisible(), await page.locator('#resNote').innerText());
+  await page.evaluate(() => document.getElementById('resEnd').click()); await page.clock.runFor(500);
+  ok('cierre viejo: guarda lo recorrido', /a medias/.test((await ls('trips'))[0].to) && (await ls('navDraft')) === null);
+  ok('cierre: sin errores de JavaScript', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
 async function web(browser) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: HOME[0], longitude: HOME[1] }, permissions: ['geolocation'] });
   const page = await ctx.newPage();
@@ -363,6 +437,8 @@ async function web(browser) {
   const browser = await chromium.launch({ channel: 'msedge' });
   try { await native(browser); } catch (e) { ok('prueba app terminó sin excepción', false, e.message); }
   try { await web(browser); } catch (e) { ok('prueba web terminó sin excepción', false, e.message); }
+  try { taste(); } catch (e) { ok('prueba de gusto terminó sin excepción', false, e.message); }
+  try { await crash(browser); } catch (e) { ok('prueba de cierre terminó sin excepción', false, e.message); }
   try { await slow(browser); } catch (e) { ok('prueba servidor lento terminó sin excepción', false, e.message); }
   await browser.close();
   for (const r of results) console.log(r[0], '-', r[1], r[2] ? '  [' + String(r[2]).slice(0, 300) + ']' : '');
