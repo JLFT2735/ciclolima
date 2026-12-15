@@ -27,17 +27,38 @@ public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate
         CAPPluginMethod(name: "listen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopListen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "aiStatus", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "ai", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "ai", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "siriReply", returnType: CAPPluginReturnPromise)
     ]
 
     private let synth = AVSpeechSynthesizer()
     private var pending: [ObjectIdentifier: CAPPluginCall] = [:]
     private var releaseWork: DispatchWorkItem?
     private var headingManager: CLLocationManager?
+    /// pedidos de Siri esperando respuesta de la página (CicloSiri.swift, en el target App)
+    private var siriWaiting: [String: NSObject] = [:]
 
     override public func load() {
         synth.delegate = self
         synth.usesApplicationAudioSession = true
+        NotificationCenter.default.addObserver(forName: Notification.Name("CicloSiri"), object: nil, queue: .main) { [weak self] n in
+            guard let self = self, let box = n.object as? NSObject else { return }
+            let id = UUID().uuidString
+            self.siriWaiting[id] = box
+            let cmd = n.userInfo?["cmd"] as? String ?? "", text = n.userInfo?["text"] as? String ?? ""
+            self.notifyListeners("siri", data: ["id": id, "cmd": cmd, "text": text])
+        }
+    }
+
+    /// la página contesta un pedido de Siri; Siri lo dice por los AirPods
+    @objc func siriReply(_ call: CAPPluginCall) {
+        let id = call.getString("id") ?? "", text = call.getString("text") ?? ""
+        DispatchQueue.main.async {
+            if let box = self.siriWaiting.removeValue(forKey: id) {
+                _ = box.perform(NSSelectorFromString("answer:"), with: text)
+            }
+            call.resolve()
+        }
     }
 
     // MARK: Actividad en vivo (pantalla de bloqueo y Dynamic Island)

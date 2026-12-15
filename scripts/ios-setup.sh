@@ -20,6 +20,8 @@ plutil -replace NSSupportsLiveActivitiesFrequentUpdates -bool YES "$P"
 # asistente de voz: micrófono y reconocimiento de voz (en el iPhone)
 plutil -replace NSMicrophoneUsageDescription -string "Para que le hables a CicloLima mientras pedaleas: «¿cuánto me falta?», «llévame a casa», «aquí hay ciclovía»." "$P"
 plutil -replace NSSpeechRecognitionUsageDescription -string "CicloLima convierte lo que dices en comandos, dentro de tu iPhone." "$P"
+# Siri: que entienda también «Ciclo Lima» separado
+plutil -replace INAlternativeAppNames -json '[{"INAlternativeAppName":"Ciclo Lima"}]' "$P"
 plutil -remove UIRequiredDeviceCapabilities "$P" || true
 plutil -lint "$P"
 

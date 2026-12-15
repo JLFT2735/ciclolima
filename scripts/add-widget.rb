@@ -46,3 +46,12 @@ app.add_dependency(w)
 
 p.save
 puts 'Widget de Actividad en vivo agregado'
+
+# atajos de Siri (manos libres con AirPods): native/siri/CicloSiri.swift va en el target App
+p = Xcodeproj::Project.open(proj_path)
+app = p.targets.find { |t| t.name == 'App' }
+FileUtils.cp(File.join(root, 'native/siri/CicloSiri.swift'), File.join(root, 'ios/App/App'))
+app_group = p.main_group.children.find { |g| g.respond_to?(:path) && g.path == 'App' } or abort('No encontré el grupo App')
+app.add_file_references([app_group.new_file('CicloSiri.swift')])
+p.save
+puts 'Atajos de Siri agregados'

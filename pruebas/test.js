@@ -550,12 +550,13 @@ async function vozT(browser) {
   await mockNet(page);
   await page.clock.install({ time: new Date('2026-12-16T08:05:00-05:00') });
   await page.addInitScript(() => {
-    const log = window.__log = { spoken: [], ai: [] }; window.__heard = [];
+    const log = window.__log = { spoken: [], ai: [], siri: [] }; window.__heard = [];
     const prefs = {};
     const px = o => new Proxy(o, { get: (t, k) => k in t ? t[k] : k === 'then' ? undefined : async () => ({ files: [], keys: [], voices: [], remove() {} }) });
     const plugins = { Preferences: { keys: async () => ({ keys: Object.keys(prefs) }), get: async ({ key }) => ({ value: prefs[key] ?? null }), set: async ({ key, value }) => { prefs[key] = value; } },
       Share: px({}), Filesystem: px({}),
-      Voz: px({ speak: async o => { log.spoken.push(o.text); }, stop: async () => {}, addListener: async () => ({ remove: async () => {} }),
+      Voz: px({ speak: async o => { log.spoken.push(o.text); }, stop: async () => {}, addListener: async (ev, cb) => { if (ev === 'siri') window.__siri = cb; return { remove: async () => {} }; },
+        siriReply: async o => { log.siri.push(o); },
         listen: async () => ({ text: window.__heard.shift() || '' }), stopListen: async () => {}, aiStatus: async () => ({ ok: true }),
         ai: async ({ instructions, prompt }) => {
           log.ai.push(prompt);
@@ -582,6 +583,13 @@ async function vozT(browser) {
   for (let i = 0; i < 4; i++) { await page.clock.runFor(8000); await send(PTS[i]); }
   await talk('¿Cuánto me falta?');
   ok('voz: «cuánto me falta» responde con distancia y hora', /Te faltan .* Llegas a las/.test(await spoken()), (await spoken()).slice(-160));
+  // Siri con AirPods: «Oye Siri, CicloLima cuánto me falta» → contesta Siri (la voz de la app no lo repite)
+  await page.evaluate(() => window.__siri({ id: 's1', cmd: 'eta', text: '' })); for (let i = 0; i < 4; i++) { await page.clock.runFor(200); await page.waitForTimeout(30); }
+  const sr = await page.evaluate(() => window.__log.siri), nT = (await spoken()).split('Te faltan').length - 1;
+  ok('Siri: «CicloLima cuánto me falta» lo contesta Siri por los AirPods', sr.length === 1 && sr[0].id === 's1' && /Te faltan/.test(sr[0].text) && nT === 1, JSON.stringify(sr));
+  await page.evaluate(() => window.__siri({ id: 's2', cmd: 'hablar', text: 'repite' })); for (let i = 0; i < 4; i++) { await page.clock.runFor(200); await page.waitForTimeout(30); }
+  const sr2 = await page.evaluate(() => window.__log.siri);
+  ok('Siri: «hablar con CicloLima» → lo que digas pasa por el asistente', sr2.length === 2 && sr2[1].id === 's2' && sr2[1].text.length > 3, JSON.stringify(sr2));
   await talk('aquí hay semáforo');
   ok('voz: sin modo desarrollador no entrena', /activa el modo desarrollador/.test(await spoken()));
   await page.evaluate(() => document.getElementById('bDev').click());

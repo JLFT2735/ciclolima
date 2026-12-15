@@ -202,3 +202,4 @@ Estas notas estaban en la memoria local de Claude Code. En la otra laptop no exi
 - **Búsqueda con lenguaje normal**: «un café en el camino al trabajo» → busca «café» ordenado por cercanía a tu ruta.
 - Al empezar a grabar sola, la app lo dice en voz alta; durante la grabación también hay micrófono.
 - Logo nuevo minimalista: bici de línea blanca sobre verde, el eje delantero es un punto lima de «estás aquí». Fuente en `icon.svg`; `icon-1024.png` para el iPhone.
+- **Siri con AirPods** (el usuario va con el iPhone guardado): atajos de Siri en `native/siri/CicloSiri.swift` (target App, lo agrega `scripts/add-widget.rb`). «Oye Siri, hablar con CicloLima» → Siri pregunta «¿Qué necesitas?» → pasa por el mismo asistente; directos: «CicloLima cuánto me falta / aquí hay ciclovía / aquí no hay ciclovía / aquí hay semáforo». La respuesta la dice Siri (no la voz de la app). Puente: aviso "CicloSiri" → VozPlugin → evento "siri" → `siriReply`.

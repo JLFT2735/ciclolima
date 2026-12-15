@@ -484,7 +484,8 @@ input[type=number]{-moz-appearance:textfield}
         <div class="li"><span class="lab"><i class="sq" style="background:#5856d6" data-ic="spark" data-s="14"></i><span>Apple Intelligence</span></span><span id="iaState" class="det"></span></div>
         <button class="li" id="bDev" role="switch"><span>Modo desarrollador: entrenar el mapa con la voz</span><span class="tg" id="devState"></span></button>
       </div>
-      <p class="muted" style="margin:0 6px 12px">Toca el micrófono y habla: «¿cuánto me falta?», «llévame a casa», «busca un café en el camino», «silencio», «repite», «termina el viaje». En modo desarrollador: «aquí hay ciclovía», «aquí no hay ciclovía», «aquí hay semáforo», «aquí no hay semáforo». Todo se procesa dentro de tu iPhone.</p>
+      <p class="muted" style="margin:0 6px 8px"><b>Con AirPods y el iPhone guardado:</b> «Oye Siri, hablar con CicloLima» (Siri te pregunta qué necesitas), o directo: «Oye Siri, CicloLima cuánto me falta», «… aquí hay ciclovía», «… aquí no hay ciclovía», «… aquí hay semáforo».</p>
+      <p class="muted" style="margin:0 6px 12px">Con la pantalla a la vista, toca el micrófono y habla:«¿cuánto me falta?», «llévame a casa», «busca un café en el camino», «silencio», «repite», «termina el viaje». En modo desarrollador: «aquí hay ciclovía», «aquí no hay ciclovía», «aquí hay semáforo», «aquí no hay semáforo». Todo se procesa dentro de tu iPhone.</p>
       <p class="label">Tus datos</p>
       <div class="group list">
         <button class="li nav" data-go="viajes"><span class="sic" style="background:#ff9500"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><span class="lt">Mis viajes</span><span class="det" id="det-viajes"></span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -2897,7 +2898,22 @@ function ruleCmd(raw){
   if(m)return{a:'go',k:m[4]==='casa'?'home':'work'};
   return null;
 }
-function reply(t){if(!t)return;say(t,{force:true,urgent:true});toast(t,4000,'spark')}
+// si el pedido vino de Siri, la respuesta la dice Siri (por los AirPods), no la voz de la app
+let siriAns=null;
+function reply(t){if(!t)return;toast(t,4000,'spark');if(siriAns){const f=siriAns;siriAns=null;f(t);return}say(t,{force:true,urgent:true})}
+/* Siri: «Oye Siri, hablar con CicloLima» → «¿Qué necesitas?» → lo que digas llega aquí (CicloSiri.swift → VozPlugin → evento "siri") */
+function siriRun(cmd,text){
+  return new Promise(res=>{
+    const done=t=>{clearTimeout(tm);if(siriAns===done)siriAns=null;res(t)};
+    const tm=setTimeout(()=>done('Listo.'),7000);siriAns=done;
+    logEv('siri',{cmd,text});
+    let p;
+    if(cmd==='hablar')p=text?handleVoice(text):Promise.resolve(reply('No te escuché.'));
+    else p=Promise.resolve(runCmd({a:cmd},'Siri: '+cmd));
+    Promise.resolve(p).catch(()=>{}).then(()=>{if(siriAns===done)done('Listo.')});
+  });
+}
+if(NATIVE)try{Voz.addListener('siri',async e=>{if(!e||!e.id)return;const t=await siriRun(e.cmd,e.text||'');Voz.siriReply({id:e.id,text:t}).catch(()=>{})})}catch(e){}
 function etaText(){
   if(navOn&&route){const remain=lastNav?lastNav.remain:route.len,secs=secsLeft(remain);
     return `Te faltan ${sayDist(remain)}, unos ${Math.max(1,Math.round(secs/60))} minutos. Llegas a las ${sayClock(Date.now()+secs*1000)}.`}
