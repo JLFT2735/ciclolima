@@ -181,3 +181,9 @@ Estas notas estaban en la memoria local de Claude Code. En la otra laptop no exi
 - Resultado: 278 km confirmados (173 por marca + 105 por foto), 4,4 km donde en la foto de frente no se ve ciclovía, 45 km donde las fotos no permiten saberlo y 94 km sin foto útil. No se miraron una por una todas las fotos de Lima (~471 000).
 - En la zona del usuario: 94 km de 111 confirmados.
 - La app muestra «Posible ciclovía» en lo no confirmado y agrega 3 tramos que OSM no tiene (Avenida del Río y dos en La Molina).
+
+## o) Mapa nuevo, íconos tipo Apple, giro suave y registros (15-dic-2026)
+- Registros del 10 y 11-dic: el giro "brusco" venía de la brújula saltando 30–60° estando quieto y de la animación CSS que se reiniciaba con cada lectura. Ahora el rumbo se anima con un resorte suave (requestAnimationFrame) y, navegando o grabando, la brújula solo manda si lleva 2,5 s estable y no hay rumbo del GPS reciente.
+- La grabación no se terminaba al llegar: el viaje del 11-dic 08:20 sumó 7,5 min quieto en el trabajo. Ahora se corta el final quieto (más de 1 min) y termina sola tras 4 min quieto cerca de Casa/Trabajo (15 min en otro lugar). Se descartan saltos de GPS imposibles (más de 50 km/h).
+- Mapa base: OpenFreeMap vectorial (MapLibre GL) con estilo claro y oscuro; si falla, vuelve a OSM en gris. CARTO se descartó porque pide clave. La capa de ciclovías ahora es verde suave.
+- Íconos SVG de línea al estilo SF Symbols en lugar de emojis (búsqueda, ajustes, rutas, chips, carteles, avisos); pines y flecha de posición nuevos; ruta con sombra y borde blanco.

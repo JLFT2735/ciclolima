@@ -39,8 +39,11 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 #map{position:fixed;inset:0;z-index:1;background:var(--bg)}
 .leaflet-container{background:var(--bg);font:inherit}
-.basemap{filter:grayscale(1) brightness(1.04) contrast(.92)}
-@media(prefers-color-scheme:dark){.basemap{filter:invert(1) grayscale(1) brightness(.78) contrast(1.15)}.cyclanes{filter:brightness(1.8) saturate(1.2)}}
+body.osmbase .basemap{filter:grayscale(1) brightness(1.04) contrast(.92)}
+.cyclanes{filter:hue-rotate(-105deg) saturate(.85)}
+@media(prefers-color-scheme:dark){body.osmbase .basemap{filter:invert(1) grayscale(1) brightness(.78) contrast(1.15)}.basemap{filter:brightness(1.18) contrast(1.05)}.cyclanes{filter:hue-rotate(-105deg) saturate(.75) brightness(1.5)}}
+.leaflet-container{background:#f2efe9}
+@media(prefers-color-scheme:dark){.leaflet-container{background:#1b1b1d}}
 .leaflet-control-attribution{font-size:10px!important;background:transparent!important;color:var(--ink3)!important}
 .leaflet-control-attribution a{color:var(--ink3)!important}
 .glass{background:var(--card);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--shadow)}
@@ -125,7 +128,7 @@ button{cursor:pointer}
 .nfab{position:fixed;left:12px;z-index:1001;display:none;border:0;border-radius:50%;width:46px;height:46px;font-size:21px;place-items:center}
 .nfab.off{opacity:.55}
 /* mapa que gira con tu rumbo: el contenedor es un cuadrado del tamaño de la diagonal, centrado en la pantalla */
-#map.rot{inset:auto;left:var(--rl);top:var(--rt);width:var(--rd);height:var(--rd);transition:transform .45s cubic-bezier(.25,.1,.25,1);will-change:transform}
+#map.rot{inset:auto;left:var(--rl);top:var(--rt);width:var(--rd);height:var(--rd);will-change:transform}
 #map.rot .leaflet-control-container{display:none}
 /* resumen del viaje: consejo y batería */
 .tip{background:var(--solid);border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:15px;line-height:1.4}
@@ -139,8 +142,8 @@ button{cursor:pointer}
 .me .halo{position:absolute;left:50%;top:50%;width:90px;height:90px;margin:-45px 0 0 -45px;border-radius:50%;background:conic-gradient(from -30deg,rgba(0,122,255,.35),rgba(0,122,255,0) 60deg,rgba(0,122,255,0) 300deg,rgba(0,122,255,.35));opacity:0;transition:opacity .3s}
 .me.hd .halo{opacity:1}
 .me .d{position:absolute;inset:0;border-radius:50%;background:#007aff;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.35)}
-.me .ar{display:none;position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;transition:transform .45s cubic-bezier(.25,.1,.25,1)}
-.me .halo{transition:opacity .3s,transform .45s cubic-bezier(.25,.1,.25,1)}
+.me .ar{display:none;position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.3))}
+.me .halo{transition:opacity .3s}
 .me.nav .d,.me.nav .halo{display:none}.me.nav .ar{display:block}
 .nd{width:18px;height:18px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);display:grid;place-items:center;font:700 11px system-ui;color:#fff}
 .nd.dg{background:#ff3b30;font-size:10px}.sv{color:var(--blue);font-weight:600;font-size:14px;text-decoration:none}
@@ -345,6 +348,42 @@ input[type=number]{-moz-appearance:textfield}
   #bSet{left:424px}
   .swin{left:auto;right:12px;top:12px;bottom:12px;width:420px;border-radius:16px}
 }
+/* ===== Dic. 2026 (2): íconos tipo SF Symbols, pines y detalles al estilo iOS ===== */
+.sf{flex:none;vertical-align:-3px}
+.lab{display:flex!important;align-items:center;gap:12px;min-width:0;text-align:left}
+.list .li .lab span{color:var(--ink)!important;font-size:16px!important;text-align:left!important}
+.list .li .lab small{color:var(--ink2)}
+.sq{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:#fff;flex:none;font-style:normal}
+.itx{display:inline-flex;align-items:center;gap:4px}
+.itx .sf{vertical-align:0}
+.chip .itx{gap:6px}
+.sug .ic{width:30px;height:30px;color:#fff;font-size:0}
+.sug li{padding:9px 14px;min-height:52px}
+.sug li+li::before{left:56px}
+.toast{display:none;align-items:center;gap:8px;font-weight:500}
+.toast[style*="block"]{display:flex!important}
+.toast .sf{color:var(--blue)}
+#lane{display:none;align-items:center;gap:6px}
+#lane[style*="block"]{display:flex!important}
+.tipi{color:var(--blue);vertical-align:-3px;margin-right:2px}
+.icon-btn .sf{color:var(--ink2)}
+#voiceMsg .sf,.list .li>span:last-child .sf{color:var(--ink3)}
+/* pin al estilo Apple: círculo de color con glifo blanco y una patita */
+.pin{width:34px;height:34px;border-radius:50%;background:var(--c);border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.28);display:grid;place-items:center;color:#fff;position:relative;transform:none}
+.pin::after{content:"";position:absolute;left:50%;top:100%;width:3px;height:8px;margin:1px 0 0 -1.5px;border-radius:2px;background:var(--c);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.pin .sf{width:17px;height:17px}
+.pin.from{width:22px;height:22px;border-width:3px}.pin.from::after{display:none}
+.pin.drop{animation:pindrop2 .5s cubic-bezier(.3,1.3,.5,1) both}
+@keyframes pindrop2{0%{opacity:0;transform:translateY(-36px)}60%{opacity:1;transform:translateY(2px)}100%{transform:none}}
+/* cruces: semáforo y peligro como glifos limpios */
+.nd{width:20px;height:20px}
+.nd .sf{width:12px;height:12px}
+/* botones flotantes del mapa: más aire y glifos finos */
+#fab{border-radius:12px}
+#fab button{width:46px;height:46px}
+.leaflet-popup-content-wrapper{border-radius:16px}
+.leaflet-popup-close-button{display:none}
+.pop button{border-radius:12px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -380,7 +419,7 @@ input[type=number]{-moz-appearance:textfield}
  <div id="sbody">
   <div class="group">
     <div class="frow"><span class="dot a"></span><input id="from" placeholder="Mi ubicación" autocomplete="off" enterkeyhint="search" aria-label="Desde"><button class="clr" data-clr="from" aria-label="Borrar origen">✕</button></div>
-    <div class="frow"><span class="dot b"></span><input id="to" placeholder="¿A dónde vas?" autocomplete="off" enterkeyhint="search" aria-label="Destino"><button class="clr" data-clr="to" aria-label="Borrar destino">✕</button><button class="icon-btn" id="bSwap" aria-label="Invertir ida y vuelta">⇅</button></div>
+    <div class="frow"><span class="dot b"></span><input id="to" placeholder="¿A dónde vas?" autocomplete="off" enterkeyhint="search" aria-label="Destino"><button class="clr" data-clr="to" aria-label="Borrar destino">✕</button><button class="icon-btn" id="bSwap" aria-label="Invertir ida y vuelta" data-ic="swapv" data-s="17"></button></div>
   </div>
   <ul class="sug" id="sug" hidden></ul>
 
@@ -448,12 +487,12 @@ input[type=number]{-moz-appearance:textfield}
       <div class="group list"><div class="chips seg" id="vrate" style="padding-top:12px"></div></div>
       <div class="group list">
         <button class="li" id="bProgress" role="switch"><span>Avisos de "vas bien" en tramos largos</span><span class="tg" id="progState"></span></button>
-        <button class="li" id="bTestVoice"><span>Probar voz</span><span id="voiceMsg">🔊</span></button>
+        <button class="li" id="bTestVoice"><span>Probar voz</span><span id="voiceMsg" data-ic="speaker"></span></button>
       </div>
       <p class="label">Música</p>
       <div class="group list">
         <button class="li" id="bMusicMode" role="switch"><span>Escuchar música mientras navego</span><span class="tg" id="musicState"></span></button>
-        <a class="li" id="bMusicOpen" href="music://" style="text-decoration:none;color:inherit"><span>Abrir Apple Music</span><span>♪</span></a>
+        <a class="li" id="bMusicOpen" href="music://" style="text-decoration:none;color:inherit"><span>Abrir Apple Music</span><span data-ic="music"></span></a>
       </div>
     </div>
   </div>
@@ -472,8 +511,8 @@ input[type=number]{-moz-appearance:textfield}
       <div class="group list"><div class="chips" id="prio" style="padding-top:12px"></div></div>
       <p class="label">Lugares</p>
       <div class="group list">
-        <button class="li" id="setHome"><span>Guardar el destino actual como Casa</span><span>🏠</span></button>
-        <button class="li" id="setWork"><span>Guardar el destino actual como Trabajo</span><span>💼</span></button>
+        <button class="li" id="setHome"><span>Guardar el destino actual como Casa</span><span data-ic="house"></span></button>
+        <button class="li" id="setWork"><span>Guardar el destino actual como Trabajo</span><span data-ic="work"></span></button>
       </div>
     </div>
   </div>
@@ -496,7 +535,7 @@ input[type=number]{-moz-appearance:textfield}
   <div class="sp sub" data-page="logs" aria-hidden="true">
     <div class="sbar"><button class="sback" aria-label="Volver a Ajustes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Ajustes</button><b>Registros de viajes</b><span></span></div>
     <div class="sscroll">
-      <p class="muted" style="margin:4px 6px 12px">Cada viaje guarda un registro detallado: GPS, brújula, lo que dijo la voz, los recálculos y tus 🚩. Toca uno para compartirlo (correo o WhatsApp a ti mismo) y pásaselo a Claude para revisar fallas.</p>
+      <p class="muted" style="margin:4px 6px 12px">Cada viaje guarda un registro detallado: GPS, brújula, lo que dijo la voz, los recálculos y tus marcas (bandera roja). Toca uno para compartirlo (correo o WhatsApp a ti mismo) y pásaselo a Claude para revisar fallas.</p>
       <div class="group list" id="logBox"></div>
     </div>
   </div>
@@ -505,8 +544,8 @@ input[type=number]{-moz-appearance:textfield}
     <div class="sbar"><button class="sback" aria-label="Volver a Ajustes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Ajustes</button><b>Copia de seguridad</b><span></span></div>
     <div class="sscroll">
       <div class="group list">
-        <button class="li" id="bExport"><span>Guardar copia (iCloud Drive / Archivos)</span><span>⇪</span></button>
-        <button class="li" id="bImport"><span>Restaurar desde una copia</span><span>⇩</span></button>
+        <button class="li" id="bExport"><span>Guardar copia (iCloud Drive / Archivos)</span><span data-ic="share"></span></button>
+        <button class="li" id="bImport"><span>Restaurar desde una copia</span><span data-ic="down"></span></button>
         <input type="file" id="fImport" accept=".json,application/json" hidden>
       </div>
       <p class="muted" style="margin:0 6px">Guarda todo lo aprendido, tus favoritos y tus viajes. En la app también se hace sola después de cada viaje (Archivos → En mi iPhone → CicloLima).</p>
@@ -533,7 +572,7 @@ input[type=number]{-moz-appearance:textfield}
   <p class="muted" id="sumNote"></p>
   <div class="tip" id="sumTip" hidden></div>
   <div id="battBox" hidden>
-    <p class="muted" style="margin:0 0 6px">🔋 Batería del scooter (opcional: así aprendo cuánto gasta de verdad)</p>
+    <p class="muted" style="margin:0 0 6px">Batería del scooter (opcional: así aprendo cuánto gasta de verdad)</p>
     <div class="batt"><label>Al salir<br><input id="battA" type="number" inputmode="numeric" min="1" max="100" placeholder="—"> %</label><label>Al llegar<br><input id="battB" type="number" inputmode="numeric" min="0" max="100" placeholder="—"> %</label></div>
   </div>
   <button class="go" id="sumOk" style="background:var(--blue)">Listo</button>
@@ -563,6 +602,9 @@ input[type=number]{-moz-appearance:textfield}
 <div class="toast glass" id="toast"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <script>
 /* App nativa (Capacitor): GPS en segundo plano, voz nativa y datos guardados también fuera del WebView */
 const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
@@ -577,6 +619,64 @@ Promise.race([restoreNative(),new Promise(r=>setTimeout(r,2500))]).then(boot);
 function boot(){
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* íconos de línea al estilo SF Symbols (trazo 2, puntas redondeadas) en vez de emojis */
+const IC={
+  house:'M3 11.5 12 4l9 7.5M5.5 10v9.5h5v-6h3v6h5V10',
+  work:'M5 7.5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM8.5 7.5V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.5M3 13h18',
+  pin:'M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11zM12 12.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z',
+  star:'M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9l-5.25 2.7 1-5.8L3.5 9.7l5.9-.9z',
+  map:'M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20',
+  clock:'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM12 7.5V12l3 2',
+  flag:'M5 21V4M5 4.5h11l-2 4 2 4H5',
+  bolt:'M13.5 2.5 5 13.5h6.2l-1.2 8 8.5-11h-6.3z',
+  scale:'M12 4v16M8 20h8M5 7h14M2.5 13.5a2.5 2.5 0 0 0 5 0L5 7zM16.5 13.5a2.5 2.5 0 0 0 5 0L19 7z',
+  shield:'M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6zM8.5 12l2.5 2.5 4.5-5',
+  bike:'M9.5 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM21.5 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM6 16l4-8h5l3 8M10 8l4 8M9 5h3',
+  walk:'M13.5 5.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM10 21l2.2-6.2 2.8 2.7V21M8 12l2.5-4.5 3.2.4 2 3.6 2.5 1M10.5 7.5 8.5 13',
+  road:'M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3',
+  light:'M8.5 2.5h7A1.5 1.5 0 0 1 17 4v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19V4a1.5 1.5 0 0 1 1.5-1.5zM10.4 7a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0M10.4 11.5a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0M10.4 16a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0',
+  spark:'M11 3l1.7 4.6L17.5 9.3l-4.8 1.7L11 15.5l-1.7-4.5L4.5 9.3l4.8-1.7zM18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
+  uturn:'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  compass:'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM15.5 8.5l-2 5-5 2 2-5z',
+  plug:'M9 3v4M15 3v4M6.5 7h11v3.5a5.5 5.5 0 0 1-11 0zM12 16v5',
+  scooter:'M7.2 18.5a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0zM21.2 18.5a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0zM7.2 18.5h9.6M19 16.3 16 4.5M14 4.5h4',
+  chart:'M4 20h16M7 16.5V11M12 16.5V6.5M17 16.5v-4',
+  camera:'M4 8h3l1.5-2.5h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  question:'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.8v.2',
+  timer:'M12 21a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM12 10v3.5l2.5 1.5M10 2.5h4M18.5 6l1.2-1.2',
+  up:'M3 19l6.5-9 4 5 3-4L21 19z',
+  warn:'M12 4 2.8 19.5h18.4zM12 10v4.3M12 17v.2',
+  pencil:'M14.5 5.5l4 4M4 20l1.2-4.8L16 4.4a1.4 1.4 0 0 1 2 0l1.6 1.6a1.4 1.4 0 0 1 0 2L8.8 18.8z',
+  refresh:'M20 11a8 8 0 0 0-14.5-4.5M4 4v3.5h3.5M4 13a8 8 0 0 0 14.5 4.5M20 20v-3.5h-3.5',
+  bulb:'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z',
+  trophy:'M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M9 20.5h6M10 17h4v3.5h-4z',
+  check:'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM8 12.5l2.8 2.8 5.2-5.8',
+  doc:'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
+  batt:'M3.5 8h14a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 2 14.5v-5A1.5 1.5 0 0 1 3.5 8zM21.5 10.5v3M5 11h7v2H5z',
+  fork:'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2 1-3.5 3.5-3.5 7v3H17',
+  bag:'M5 8h14l-1 12.5H6zM9 8V6.5a3 3 0 0 1 6 0V8',
+  tree:'M12 21v-6M12 15c-4 0-6.5-2.5-6.5-6A6.5 6.5 0 0 1 12 2.5 6.5 6.5 0 0 1 18.5 9c0 3.5-2.5 6-6.5 6z',
+  building:'M5 21V4.5A1.5 1.5 0 0 1 6.5 3h8A1.5 1.5 0 0 1 16 4.5V21M16 9h2.5A1.5 1.5 0 0 1 20 10.5V21M3 21h18M8.5 7h1M11.5 7h1M8.5 11h1M11.5 11h1M8.5 15h1M11.5 15h1',
+  train:'M7 3.5h10a2 2 0 0 1 2 2v9a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-9a2 2 0 0 1 2-2zM5 10.5h14M8.5 14.5v.1M15.5 14.5v.1M8 17.5 6 21M16 17.5l2 3.5',
+  health:'M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z',
+  school:'M2.5 9 12 4.5 21.5 9 12 13.5zM6 11v5c3.5 2.7 8.5 2.7 12 0v-5M21.5 9v5',
+  loc:'M20.5 3.5 3.5 11l7.2 2.3 2.3 7.2z',
+  speaker:'M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11',
+  share:'M12 15V3.5M8 7l4-4 4 4M5 11v8.5h14V11',
+  down:'M12 4v11.5M8 11.5l4 4 4-4M5 19.5h14',
+  music:'M9 18V5l11-2v13M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM20 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
+  search:'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM20 20l-4.8-4.8',
+  hourglass:'M6.5 3h11M6.5 21h11M7.5 3c0 4.5 4.5 6 4.5 9s-4.5 4.5-4.5 9M16.5 3c0 4.5-4.5 6-4.5 9s4.5 4.5 4.5 9',
+  chev:'M9 6l6 6-6 6',
+  swapv:'M8 4v16M4.5 7.5 8 4l3.5 3.5M16 20V4M12.5 16.5 16 20l3.5-3.5'
+};
+const ICF=new Set(['bolt','loc']);
+function ic(n,s=18,cls=''){const p=IC[n];if(!p)return '';const f=ICF.has(n);return `<svg class="sf ${cls}" viewBox="0 0 24 24" width="${s}" height="${s}" fill="${f?'currentColor':'none'}" stroke="${f?'none':'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`}
+// fila de lista con ícono en cuadradito de color (como Ajustes del iPhone)
+const lab=(n,c,t)=>`<span class="lab"><i class="sq" style="background:${c}">${ic(n,14)}</i><span>${t}</span></span>`;
+// ícono con texto en una línea
+const it=(n,t,c)=>`<span class="itx"${c?` style="color:${c}"`:''}>${ic(n,14)}${t}</span>`;
+document.querySelectorAll('[data-ic]').forEach(e=>e.innerHTML=ic(e.dataset.ic,+(e.dataset.s||18)));
 const LIMA=[-12.0750,-77.0450];
 const BBOX={w:-77.25,s:-12.45,e:-76.65,n:-11.70};
 const DEFAULTS={home:{name:'Casa · Av. Costanera, San Miguel',lat:-12.0900,lon:-77.0860},work:{name:'Huawei · Torre Begonias 415',lat:-12.0921,lon:-77.0243}};
@@ -589,15 +689,40 @@ let from=null,to=null,routes=[],sel=0,route=null,muted=false,navOn=false,me=null
 const map=L.map('map',{zoomControl:false,zoomSnap:.25,attributionControl:true}).setView(LIMA,13);
 // Mapa base de OpenStreetMap: mismos datos que las ciclovías y las rutas, así calzan exacto
 // (el de Esri tenía las calles de Lima desplazadas). El gris claro/oscuro sale de un filtro CSS (.basemap).
+// Dic. 2026: el gris filtrado se veía "de prueba". Ahora un mapa VECTORIAL (OpenFreeMap, gratis y sin clave, mismos datos
+// de OpenStreetMap: todo calza) dibujado por MapLibre: letras y calles nítidas en la pantalla Retina, sin pixelarse al
+// hacer zoom. De día "liberty" (colores suaves), de noche "dark". Si el iPhone no puede (sin WebGL o sin internet al abrir),
+// vuelve al mapa de imágenes de OpenStreetMap con el filtro gris de antes.
+const BASE={light:'https://tiles.openfreemap.org/styles/liberty',dark:'https://tiles.openfreemap.org/styles/dark'};
 const OSM_URLS=['https://tile.openstreetmap.org/{z}/{x}/{y}.png','https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png'];
-const baseLayer=L.tileLayer(OSM_URLS[0],{maxNativeZoom:19,maxZoom:20,className:'basemap',attribution:'© OpenStreetMap'}).addTo(map);
-let tileErr=0;baseLayer.on('tileerror',()=>{if(++tileErr===8)baseLayer.setUrl(OSM_URLS[1])});   // servidor de respaldo
+const glOk=(()=>{try{return !!(window.maplibregl&&L.maplibreGL&&maplibregl.supported?maplibregl.supported():document.createElement('canvas').getContext('webgl'))}catch(e){return false}})();
+let baseLayer,baseOsm=!glOk,glMap=null,glStyle=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';
+function osmBase(){baseOsm=true;document.body.classList.add('osmbase');
+  const l=L.tileLayer(OSM_URLS[0],{maxNativeZoom:19,maxZoom:20,className:'basemap',attribution:'© OpenStreetMap'});
+  let e=0;l.on('tileerror',()=>{if(++e===8)l.setUrl(OSM_URLS[1])});return l}
+if(glOk){
+  try{
+    baseLayer=L.maplibreGL({style:BASE[matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'],attribution:'© OpenStreetMap · OpenFreeMap',interactive:false}).addTo(map);
+    glMap=baseLayer.getMaplibreMap();
+    glMap.on('styledata',tuneStyle);
+    // si el estilo no carga en 8 s (sin internet, servidor caído), el mapa de imágenes
+    setTimeout(()=>{if(!glMap.isStyleLoaded()&&!baseOsm){map.removeLayer(baseLayer);baseLayer=osmBase().addTo(map);baseLayer.bringToBack()}},8000);
+  }catch(e){baseLayer=osmBase().addTo(map)}
+}else baseLayer=osmBase().addTo(map);
+// menos ruido: sin íconos de negocios (la búsqueda ya los muestra) y las ciclovías del propio mapa más discretas
+function tuneStyle(){
+  if(!glMap||!glMap.getStyle())return;
+  for(const ly of glMap.getStyle().layers||[]){
+    try{if(/^poi/.test(ly.id)&&!/park|station|transit/.test(ly.id))glMap.setLayoutProperty(ly.id,'visibility','none')}catch(e){}
+  }
+}
 const cycLayer=L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm-lite/{z}/{x}/{y}.png',{maxZoom:20,opacity:.5,className:'cyclanes',attribution:'CyclOSM'});
 const mq=matchMedia('(prefers-color-scheme: dark)');
 let baseNow=null;
 function applyTheme(){
   const k=mq.matches?'dark':'light';if(baseNow===k)return;baseNow=k;
-  cycLayer.setOpacity(k==='dark'?.85:.55);
+  if(!baseOsm&&glMap&&glStyle!==k){glStyle=k;try{glMap.setStyle(BASE[k])}catch(e){}}
+  cycLayer.setOpacity(k==='dark'?.55:.5);
   if(showCyc){map.removeLayer(cycLayer);cycLayer.addTo(map)}
 }
 applyTheme();
@@ -607,24 +732,28 @@ $('bTheme').onclick=()=>{showCyc=!showCyc;store.set('showCyc',showCyc);if(showCy
 
 /* capas de la ruta */
 const altGroup=L.layerGroup().addTo(map),tipGroup=L.layerGroup().addTo(map);
-const casing=L.polyline([],{color:'#000',weight:11,opacity:.12,interactive:false}).addTo(map);
-const plainLine=L.polyline([],{color:'#007aff',weight:7,opacity:.95}).addTo(map);
+// ruta al estilo Apple Maps: sombra suave + borde blanco + línea de color gruesa y sólida
+const shadowLine=L.polyline([],{color:'#000',weight:15,opacity:.14,interactive:false,lineCap:'round',lineJoin:'round',className:'rshadow'}).addTo(map);
+const casing=L.polyline([],{color:'#fff',weight:11.5,opacity:1,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(map);
+const plainLine=L.polyline([],{color:'#0a84ff',weight:7.5,opacity:1,lineCap:'round',lineJoin:'round'}).addTo(map);
+const _cs=casing.setLatLngs.bind(casing);casing.setLatLngs=ll=>{shadowLine.setLatLngs(ll);return _cs(ll)};
 const segGroup=L.layerGroup().addTo(map);
 const nodeGroup=L.layerGroup().addTo(map);
-const nodeIcon=k=>L.divIcon({className:'',iconSize:[18,18],iconAnchor:[9,9],html:`<div class="nd ${k}">${k==='signal'?'':k==='dg'?'⚠':'!'}</div>`});
+const nodeIcon=k=>L.divIcon({className:'',iconSize:[18,18],iconAnchor:[9,9],html:`<div class="nd ${k}">${k==='signal'?'':ic('warn',12)}</div>`});
 function paintNodes(r){
   nodeGroup.clearLayers();if(!r||!r.nodes)return;
   r.nodes.forEach(n=>{if(n.kind==='cross')return;L.marker([n.lat,n.lon],{icon:nodeIcon(n.kind),keyboard:false}).bindPopup(`<div class="pop"><b>${n.kind==='signal'?'Cruce con semáforo':'Cruce sin semáforo'}</b>${svLink(n.lat,n.lon)}</div>`).addTo(nodeGroup)});
 }
 const doneLine=L.polyline([],{color:'#8e8e93',weight:7,opacity:.9,interactive:false}).addTo(map);
-const pinIcon=c=>L.divIcon({className:'',html:`<div class="pin" style="background:${c}"></div>`,iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-28]});
-const fromMarker=L.marker(LIMA,{icon:pinIcon('#007aff'),draggable:true});
+const pinIcon=(c,from)=>from?L.divIcon({className:'',html:`<div class="pin from" style="--c:${c}"></div>`,iconSize:[22,22],iconAnchor:[11,11],popupAnchor:[0,-12]})
+  :L.divIcon({className:'',html:`<div class="pin" style="--c:${c}">${ic('flag',17)}</div>`,iconSize:[34,44],iconAnchor:[17,44],popupAnchor:[0,-42]});
+const fromMarker=L.marker(LIMA,{icon:pinIcon('#0a84ff',1),draggable:true});
 const toMarker=L.marker(LIMA,{icon:pinIcon('#ff3b30'),draggable:true});
 fromMarker.on('dragend',()=>{const p=fromMarker.getLatLng();setFrom({name:'Punto en el mapa',lat:p.lat,lon:p.lng});nameFor(p.lat,p.lng).then(n=>{if(from&&from.lat===p.lat){from.name=n;$('from').value=n}})});
 toMarker.on('dragend',()=>{const p=toMarker.getLatLng();setTo({name:'Punto en el mapa',lat:p.lat,lon:p.lng});nameFor(p.lat,p.lng).then(n=>{if(to&&to.lat===p.lat){to.name=n;$('to').value=n}})});
 
 L.DomEvent.disableClickPropagation($('panel'));L.DomEvent.disableScrollPropagation($('panel'));
-function toast(t,ms=2400){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',ms)}
+function toast(t,ms=2400,icon){const e=$('toast');e.innerHTML=(icon?ic(icon,16):'')+esc(t);e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',ms)}
 function showErr(t){const e=$('err');e.textContent=t||'';e.hidden=!t}
 
 /* ---------- hoja inferior arrastrable ---------- */
@@ -681,7 +810,10 @@ $('setHome').onclick=()=>saveFav('home');$('setWork').onclick=()=>saveFav('work'
 /* ---------- búsqueda: ArcGIS (números) + Photon (lugares) + Nominatim ---------- */
 const R=6371000,rad=x=>x*Math.PI/180,deg=x=>x*180/Math.PI;
 function dist(a,b){const dl=rad(b[0]-a[0]),dn=rad(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
-const ICON={amenity:'🍽',shop:'🛍',tourism:'📍',leisure:'🌳',highway:'🛣',building:'🏢',office:'🏢',place:'🏘',railway:'🚉',public_transport:'🚏',healthcare:'🏥',education:'🎓'};
+const ICON={amenity:'fork',shop:'bag',tourism:'pin',leisure:'tree',highway:'road',building:'building',office:'building',place:'house',railway:'train',public_transport:'train',healthcare:'health',education:'school'};
+// colores por tipo de lugar, como en la búsqueda de Apple Maps
+const ICC={fork:'#ff9500',bag:'#ffb800',pin:'#ff3b30',tree:'#34c759',road:'#8e8e93',building:'#5e6a7d',house:'#0a84ff',train:'#5856d6',health:'#ff2d55',school:'#a2845e',work:'#9a6436',star:'#ffb800',loc:'#0a84ff',map:'#30b0c7',hourglass:'#8e8e93'};
+const sugIc=n=>`<span class="ic" style="background:${ICC[n]||'#ff3b30'}">${ic(IC[n]?n:'pin',15)}</span>`;
 const biasPoint=()=>me?[me.lat,me.lon]:[map.getCenter().lat,map.getCenter().lng];
 async function arcgis(q){
   const [la,lo]=biasPoint();
@@ -692,19 +824,19 @@ async function arcgis(q){
     const title=poi?a.PlaceName:(c.address||'').split(',')[0];
     const sub=(poi?[a.StAddr||a.Place_addr,a.City]:[a.Nbrhd,a.City]).filter(Boolean).filter(x=>x!==title).join(', ')||(c.address||'').split(',').slice(1,3).join(',').trim();
     const exact=/StreetAddress|PointAddress|Subaddress/.test(a.Addr_type||'');
-    return{name:title,sub:(exact?'Número exacto · ':'')+sub,lat:c.location.y,lon:c.location.x,ic:poi?'📍':exact?'🏠':'🛣',exact};
+    return{name:title,sub:(exact?'Número exacto · ':'')+sub,lat:c.location.y,lon:c.location.x,ic:poi?'pin':exact?'house':'road',exact};
   });
 }
 async function photon(q){
   const [la,lo]=biasPoint();
   const r=await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${la}&lon=${lo}&limit=8&bbox=${BBOX.w},${BBOX.s},${BBOX.e},${BBOX.n}`);const d=await r.json();
   return (d.features||[]).map(f=>{const p=f.properties,[lon,lat]=f.geometry.coordinates;const street=[p.street,p.housenumber].filter(Boolean).join(' ');const title=p.name||street||p.district||p.city||'Lugar';
-    return{name:title,sub:[p.name?street:'',p.district||p.locality,p.city].filter(Boolean).filter(x=>x!==title).join(', '),lat,lon,ic:ICON[p.osm_key]||'📍'}});
+    return{name:title,sub:[p.name?street:'',p.district||p.locality,p.city].filter(Boolean).filter(x=>x!==title).join(', '),lat,lon,ic:ICON[p.osm_key]||'pin'}});
 }
 async function nominatim(q){
   const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&addressdetails=1&accept-language=es&countrycodes=pe&viewbox=${BBOX.w},${BBOX.n},${BBOX.e},${BBOX.s}&bounded=1&q=${encodeURIComponent(q+', Lima')}`);const d=await r.json();
   return d.map(p=>{const a=p.address||{};const street=[a.road,a.house_number].filter(Boolean).join(' ');const title=(p.name&&p.name!==a.road?p.name:'')||street||p.display_name.split(',')[0];
-    return{name:title,sub:[p.name&&p.name!==a.road?street:'',a.suburb||a.neighbourhood,a.city_district||a.city].filter(Boolean).filter(x=>x!==title).join(', '),lat:+p.lat,lon:+p.lon,ic:ICON[p.category]||'📍'}});
+    return{name:title,sub:[p.name&&p.name!==a.road?street:'',a.suburb||a.neighbourhood,a.city_district||a.city].filter(Boolean).filter(x=>x!==title).join(', '),lat:+p.lat,lon:+p.lon,ic:ICON[p.category]||'pin'}});
 }
 function dedupe(list){const out=[];for(const x of list){if(!out.some(y=>dist([x.lat,x.lon],[y.lat,y.lon])<60&&y.name.toLowerCase()===x.name.toLowerCase()))out.push(x)}return out}
 let sTimer,sSeq=0;
@@ -718,24 +850,24 @@ function onPick(p){$('sug').hidden=true;if(activeInput==='from'){p.me?clearFrom(
 });
 function showQuick(){
   const items=[];
-  if(me&&activeInput==='from')items.push({name:'Mi ubicación',sub:'GPS',ic:'➤',me:1,lat:me.lat,lon:me.lon});
-  items.push({...favs.home,ic:'🏠',sub:'Casa'},{...favs.work,ic:'💼',sub:'Trabajo'});
-  frequentPlaces().forEach(p=>items.push({...p,ic:'⭐',sub:`Frecuente · ${p.n} viajes`}));
+  if(me&&activeInput==='from')items.push({name:'Mi ubicación',sub:'GPS',ic:'loc',me:1,lat:me.lat,lon:me.lon});
+  items.push({...favs.home,ic:'house',sub:'Casa'},{...favs.work,ic:'work',sub:'Trabajo'});
+  frequentPlaces().forEach(p=>items.push({...p,ic:'star',sub:`Frecuente · ${p.n} viajes`}));
   renderSug(items,'Toca el mapa para elegir un punto exacto');
 }
 function renderSug(items,foot){
   const list=$('sug');list.innerHTML='';
-  items.forEach(it=>{const li=document.createElement('li');li.innerHTML=`<span class="ic">${it.ic||'📍'}</span><span><span>${esc(it.name)}</span>${it.sub?`<small>${esc(it.sub)}</small>`:''}</span>`;li.onclick=()=>onPick(it);list.appendChild(li)});
-  if(foot){const li=document.createElement('li');li.innerHTML=`<span class="ic">🗺</span><small>${esc(foot)}</small>`;li.onclick=()=>{list.hidden=true;document.activeElement.blur();setSheet(0)};list.appendChild(li)}
+  items.forEach(it=>{const li=document.createElement('li');li.innerHTML=`${sugIc(it.ic)}<span><span>${esc(it.name)}</span>${it.sub?`<small>${esc(it.sub)}</small>`:''}</span>`;li.onclick=()=>onPick(it);list.appendChild(li)});
+  if(foot){const li=document.createElement('li');li.innerHTML=`${sugIc('map')}<small>${esc(foot)}</small>`;li.onclick=()=>{list.hidden=true;document.activeElement.blur();setSheet(0)};list.appendChild(li)}
   list.hidden=false;
 }
 async function search(q){
-  const seq=++sSeq;renderSug([{name:'Buscando…',ic:'⏳'}]);
+  const seq=++sSeq;renderSug([{name:'Buscando…',ic:'hourglass'}]);
   const [g,a,b]=await Promise.allSettled([arcgis(q),photon(q),nominatim(q)]);
   if(seq!==sSeq)return;
   const G=g.value||[],P=a.value||[],N=b.value||[],hasNum=/\d/.test(q);
   let all=hasNum?[...G.filter(x=>x.exact),...G.filter(x=>!x.exact),...N,...P]:[...P,...G,...N];
-  if(hasNum&&G.some(x=>x.exact))all=all.filter(x=>x.exact||x.ic!=='🛣');
+  if(hasNum&&G.some(x=>x.exact))all=all.filter(x=>x.exact||x.ic!=='road');
   all=dedupe(all);const seen={};all=all.filter(x=>{const k=x.name.toLowerCase();seen[k]=(seen[k]||0)+1;return seen[k]<=2});
   renderSug(all.slice(0,10),all.length?'¿No está? Toca el mapa en el lugar exacto':'Sin resultados. Toca el mapa en el lugar exacto');
 }
@@ -802,7 +934,7 @@ function osrmManeuvers(steps,pts,c){
   return out;
 }
 function arrowSvg(ang,color='#fff'){
-  if(ang===null)return `<svg viewBox="0 0 54 54"><text x="27" y="38" font-size="30" text-anchor="middle" fill="${color}">🏁</text></svg>`;
+  if(ang===null)return `<svg viewBox="0 0 54 54"><g fill="none" stroke="${color}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 47V8"/><path d="M15 9h24l-5 8.5 5 8.5H15" fill="${color}"/></g></svg>`;
   return `<svg viewBox="0 0 54 54" style="transform:rotate(${ang}deg)"><path d="M27 6 L41 24 H32 V48 H22 V24 H13 Z" fill="${color}" stroke="${color}" stroke-width="2" stroke-linejoin="round"/></svg>`;
 }
 
@@ -901,7 +1033,7 @@ function trackFrom(a,b){
 }
 /* qué priorizar al recomendar */
 let prio=store.get('prio','bal');
-const PRIO={fast:{cy:0.25,t:2.5,l:'⚡ Llegar rápido'},bal:{cy:1,t:0.7,l:'⚖ Equilibrado'},safe:{cy:1.4,t:0.35,l:'🛡 Más ciclovía'}};
+const PRIO={fast:{cy:0.25,t:2.5,l:it('bolt','Llegar rápido')},bal:{cy:1,t:0.7,l:it('scale','Equilibrado')},safe:{cy:1.4,t:0.35,l:it('shield','Más ciclovía')}};
 const prioNow=()=>PRIO[prio]||PRIO.bal;
 /* consumo real del scooter, por modelo: km recorridos y % de batería gastado */
 let batt=store.get('batt',{});
@@ -945,7 +1077,7 @@ $('bsPct').addEventListener('input',()=>{bsBar=null;[...$('bsBars').children].fo
 function bsClose(){$('battSheet').style.display='none';const f=bsNext;bsNext=null;if(f)f()}
 $('bsGo').onclick=()=>{
   const v=+$('bsPct').value;
-  if(v>0&&v<=100){if(battRead(v))toast('🔋 Aprendí cuánto gasta tu scooter',2500)}
+  if(v>0&&v<=100){if(battRead(v))toast('Aprendí cuánto gasta tu scooter',2500,'batt')}
   else if(bsBar){const bars=BARS.find(x=>x[0]===bsBar)[1],b=battEst();
     // si la estimada calza con las rayitas, se queda la estimada (es más precisa); si no, se corrige
     if(!b||Math.abs(b.pct-bars)>10)battRead(bars,null,null,true)}
@@ -1014,23 +1146,23 @@ function renderSettings(){
   const known=Object.values(sigs).filter(x=>x.n>=2).length;
   const mine=trips.filter(t=>(t.veh||'bike')===vehicle),km=mine.reduce((s,t)=>s+t.dist,0)/1000;
   const todRows=Object.keys(TOD_LABEL).map(k=>{const x=tod[vehicle+':'+k];if(!x||!x.n)return '';const p=Math.round((x.r-1)*100);
-    return `<div class="li"><span>⏰ ${TOD_LABEL[k]}</span><span>${x.n<2?'aprendiendo…':(p>0?'+':'')+p+'% · '+x.n+' viajes'}</span></div>`}).join('');
-  $('learnBox').innerHTML=`<div class="li"><span>🚲 En ciclovía</span><span>${f('cy')}</span></div><div class="li"><span>🛣 En pista</span><span>${f('st')}</span></div><div class="li"><span>🚶 A pie con la bici</span><span>${f('walk')}</span></div><div class="li"><span>🚦 Espera promedio en semáforo</span><span>${w?Math.round(w)+' s':'aprendiendo…'}</span></div>`+
-    (known?`<div class="li"><span>🚦 Semáforos que ya conoce</span><span>${known}</span></div>`:'')+todRows+
-    (()=>{const v=Object.values(calles),k=v.filter(c=>c[0]>0).length,x=v.filter(c=>c[0]===0&&c[1]>=0.9).length,g=gustoT();return (k?`<div class="li"><span>🧠 Calles que ya manejas</span><span>${fmt(k*45)}</span></div>`:'')+(x?`<div class="li"><span>↩️ Calles que sueles esquivar</span><span>${fmt(x*45)}</span></div>`:'')+(Math.abs(g-1)>0.1?`<div class="li"><span>⚖️ Tu gusto</span><span>${g>1?'prefieres llegar antes':'prefieres más ciclovía'}</span></div>`:'')})()+
-    (zoneCount()?`<div class="li"><span>🗺 Zonas donde conoce tu velocidad real</span><span>${zoneCount()}</span></div>`:'')+
-    (tracks.some(t=>t.secs&&t.secs[vehicle])?`<div class="li"><span>🧭 Caminos propios con tiempo medido</span><span>${tracks.filter(t=>t.secs&&t.secs[vehicle]).length}</span></div>`:'')+
-    (vehicle==='scooter'?`<div class="li"><span>🔋 Batería ${esc(scoNow().name.replace(/\s*\(.*\)/,''))} ahora</span><span>${battEst()?Math.round(battEst().pct)+'%'+(battEst().real?'':' (estimada)'):'escríbela al planear una ruta'}</span></div><button class="li" id="bCharged"><span>🔌 Lo cargué al 100%</span><span>›</span></button>`+
-      `<div class="li"><span>🛴 Recorrido registrado en este scooter</span><span>${(odo[scoId]||0).toFixed(1).replace('.',',')} km</span></div>`:'')+
-    (vehicle==='scooter'&&battWhkm(scoNow())?`<div class="li"><span>🔋 Consumo real ${esc(scoNow().name.replace(/\s*\(.*\)/,''))}</span><span>${battWhkm(scoNow()).toFixed(1).replace('.',',')} Wh/km · ${Math.round(batt[scoId].km)} km</span></div>`:'')+
-    `<div class="li"><span>📊 Total ${vehicle==='scooter'?'en scooter':'en bici'}</span><span>${mine.length} viajes · ${km.toFixed(1).replace('.',',')} km</span></div>`;
+    return `<div class="li">${lab('clock','#5856d6',TOD_LABEL[k])}<span>${x.n<2?'aprendiendo…':(p>0?'+':'')+p+'% · '+x.n+' viajes'}</span></div>`}).join('');
+  $('learnBox').innerHTML=`<div class="li">${lab('bike','#1fb855','En ciclovía')}<span>${f('cy')}</span></div><div class="li">${lab('road','#ff8000','En pista')}<span>${f('st')}</span></div><div class="li">${lab('walk','#af52de','A pie con la bici')}<span>${f('walk')}</span></div><div class="li">${lab('light','#ff3b30','Espera promedio en semáforo')}<span>${w?Math.round(w)+' s':'aprendiendo…'}</span></div>`+
+    (known?`<div class="li">${lab('light','#ff3b30','Semáforos que ya conoce')}<span>${known}</span></div>`:'')+todRows+
+    (()=>{const v=Object.values(calles),k=v.filter(c=>c[0]>0).length,x=v.filter(c=>c[0]===0&&c[1]>=0.9).length,g=gustoT();return (k?`<div class="li">${lab('spark','#5856d6','Calles que ya manejas')}<span>${fmt(k*45)}</span></div>`:'')+(x?`<div class="li">${lab('uturn','#8e8e93','Calles que sueles esquivar')}<span>${fmt(x*45)}</span></div>`:'')+(Math.abs(g-1)>0.1?`<div class="li">${lab('scale','#0a84ff','Tu gusto')}<span>${g>1?'prefieres llegar antes':'prefieres más ciclovía'}</span></div>`:'')})()+
+    (zoneCount()?`<div class="li">${lab('map','#30b0c7','Zonas donde conoce tu velocidad real')}<span>${zoneCount()}</span></div>`:'')+
+    (tracks.some(t=>t.secs&&t.secs[vehicle])?`<div class="li">${lab('compass','#ff9500','Caminos propios con tiempo medido')}<span>${tracks.filter(t=>t.secs&&t.secs[vehicle]).length}</span></div>`:'')+
+    (vehicle==='scooter'?`<div class="li">${lab('batt','#34c759','Batería '+esc(scoNow().name.replace(/\s*\(.*\)/,''))+' ahora')}<span>${battEst()?Math.round(battEst().pct)+'%'+(battEst().real?'':' (estimada)'):'escríbela al planear una ruta'}</span></div><button class="li" id="bCharged">${lab('plug','#34c759','Lo cargué al 100%')}<span>›</span></button>`+
+      `<div class="li">${lab('scooter','#0a84ff','Recorrido registrado en este scooter')}<span>${(odo[scoId]||0).toFixed(1).replace('.',',')} km</span></div>`:'')+
+    (vehicle==='scooter'&&battWhkm(scoNow())?`<div class="li">${lab('bolt','#ffb800','Consumo real '+esc(scoNow().name.replace(/\s*\(.*\)/,'')))}<span>${battWhkm(scoNow()).toFixed(1).replace('.',',')} Wh/km · ${Math.round(batt[scoId].km)} km</span></div>`:'')+
+    `<div class="li">${lab('chart','#8e8e93','Total '+(vehicle==='scooter'?'en scooter':'en bici'))}<span>${mine.length} viajes · ${km.toFixed(1).replace('.',',')} km</span></div>`;
   renderRecent();
   $('hist').innerHTML=trips.length?trips.slice(0,8).map(t=>`<div class="li"><span>${esc(t.to)}</span><span>${fmtDur(t.time)} · ${(t.dist/1000).toFixed(1)} km</span></div>`).join(''):'<div class="li"><span style="color:var(--ink2)">Aún no hay viajes. Se guardan al terminar cada navegación.</span></div>';
 }
 $('spd').onclick=e=>{const v=e.target.dataset.spd;if(!v)return;speedSel=v;store.set('speedSel',v);renderSettings();if(routes.length)renderRoutes()};
-$('learnBox').addEventListener('click',e=>{if(!e.target.closest('#bCharged'))return;battRead(100);renderSettings();if(routes.length)renderRoutes();toast('🔌 Batería al 100%: desde aquí la voy descontando con cada viaje',3000)});
+$('learnBox').addEventListener('click',e=>{if(!e.target.closest('#bCharged'))return;battRead(100);renderSettings();if(routes.length)renderRoutes();toast('Batería al 100%: desde aquí la voy descontando con cada viaje',3000,'plug')});
 function renderPrio(){$('prio').innerHTML=Object.entries(PRIO).map(([k,v])=>`<button class="chip${prio===k?' on':''}" data-prio="${k}">${v.l}</button>`).join('')}
-$('prio').onclick=e=>{const v=e.target.dataset.prio;if(!v)return;prio=v;store.set('prio',v);renderPrio();if(routes.length&&!navOn)plan()};
+$('prio').onclick=e=>{const v=e.target.closest("[data-prio]")?.dataset.prio;if(!v)return;prio=v;store.set('prio',v);renderPrio();if(routes.length&&!navOn)plan()};
 renderPrio();
 
 /* ---------- rutas ---------- */
@@ -1093,13 +1225,13 @@ function energy(r,sc){
 }
 const soles=v=>'S/ '+v.toFixed(2).replace('.',',');
 function renderVehicle(){
-  $('veh').innerHTML=[['bike','🚲 Bicicleta'],['scooter','🛴 Scooter eléctrico']].map(([v,l])=>`<button class="chip${vehicle===v?' on':''}" data-veh="${v}">${l}</button>`).join('');
+  $('veh').innerHTML=[['bike',it('bike','Bicicleta')],['scooter',it('scooter','Scooter eléctrico')]].map(([v,l])=>`<button class="chip${vehicle===v?' on':''}" data-veh="${v}">${l}</button>`).join('');
   $('scoPick').hidden=vehicle!=='scooter';
   $('sco').innerHTML=SCOOTERS.map(x=>`<button class="chip${scoId===x.id?' on':''}" data-sco="${x.id}">${esc(x.name)}</button>`).join('');
 }
 renderVehicle();renderSettings();
-$('veh').onclick=e=>{const v=e.target.dataset.veh;if(!v)return;vehicle=v;store.set('vehicle',v);renderVehicle();renderSettings();if(routes.length)renderRoutes()};
-$('sco').onclick=e=>{const v=e.target.dataset.sco;if(!v)return;scoId=v;store.set('scoId',v);renderVehicle();if(routes.length)renderRoutes()};
+$('veh').onclick=e=>{const v=e.target.closest("[data-veh]")?.dataset.veh;if(!v)return;vehicle=v;store.set('vehicle',v);renderVehicle();renderSettings();if(routes.length)renderRoutes()};
+$('sco').onclick=e=>{const v=e.target.closest("[data-sco]")?.dataset.sco;if(!v)return;scoId=v;store.set('scoId',v);renderVehicle();if(routes.length)renderRoutes()};
 
 function buildRuns(pts,c,ends){
   let runs=[],m=0;
@@ -1206,7 +1338,7 @@ function markFotos(r){
   return r;
 }
 const qAt=(x,at)=>!!(x.qs&&x.qs.some(q=>at>=q[0]-1&&at<=q[1]+1));
-const fotoTxt=w=>{if(!fotos)return '';const m=fotoAt(w.g[w.g.length>>1]);return m?'<br>📷 Vista en foto: '+fotoMes(m):'<br>❔ Sin confirmar con fotos recientes'};
+const fotoTxt=w=>{if(!fotos)return '';const m=fotoAt(w.g[w.g.length>>1]);return m?'<br>'+it('camera','Vista en foto: '+fotoMes(m)):'<br>'+it('question','Sin confirmar con fotos recientes')};
 // índice de segmentos de ciclovía en celdas de ~220 m para buscar rápido
 function getIdx(){
   if(cycIdx)return cycIdx;cycIdx=new Map();
@@ -1429,20 +1561,20 @@ function renderRoutes(){
   const fav=pt>=3?Object.keys(picks).reduce((a,b)=>picks[b]>picks[a]?b:a):null;
   const cs=planA&&to?corridorStats(planA,to):null;
   const osm=routes.some(r=>r.osmOk||r.osmPart)&&cycBase();
-  $('routes').innerHTML=(osm?`<p class="muted" style="font-size:13px">🗺 Ciclovías revisadas con OpenStreetMap (datos al ${fmtDate(osm)})${routes.every(r=>r.osmOk)?'':' en parte del camino'}${routes.some(r=>r.osmAdded>50)?' · se encontraron ciclovías nuevas que el buscador de rutas aún no tenía':''}</p>`:'')+(cs?`<p class="muted">⏱ Tu promedio en este trayecto: <b>${fmtMin(Math.round(cs.avg/60))}</b> · mejor ${fmtMin(Math.round(cs.best/60))} · ${cs.n} ${cs.n===1?'viaje':'viajes'}</p>`:'')+'<div class="group routes">'+routes.map((r,i)=>{
+  $('routes').innerHTML=(osm?`<p class="muted" style="font-size:13px">${ic('check',13)} Ciclovías revisadas con OpenStreetMap (datos al ${fmtDate(osm)})${routes.every(r=>r.osmOk)?'':' en parte del camino'}${routes.some(r=>r.osmAdded>50)?' · se encontraron ciclovías nuevas que el buscador de rutas aún no tenía':''}</p>`:'')+(cs?`<p class="muted">${ic('timer',13)} Tu promedio en este trayecto: <b>${fmtMin(Math.round(cs.avg/60))}</b> · mejor ${fmtMin(Math.round(cs.best/60))} · ${cs.n} ${cs.n===1?'viaje':'viajes'}</p>`:'')+'<div class="group routes">'+routes.map((r,i)=>{
     const pct=r.cyc==null?null:Math.round(r.cyc*100);
     const tags=[r.best?'<span class="tag g">Recomendada</span>':'',r.fast?'<span class="tag">Más rápida</span>':'',fav&&r.label===fav?'<span class="tag">Tu preferida</span>':''].join('');
     return `<button class="r${i===sel?' on':''}" data-r="${i}">
       <div class="rtop"><span class="rt">${fmtMin(r.min)}</span><span class="rd">${fmt(r.len)} · llegas ${clock(now+r.min*60000)}</span></div>
       <div class="rsub">${tags}<span>${esc(r.label)}</span></div>
-      ${pct==null?'<div class="rsub">Indica nombres de calles · sin datos de ciclovía</div>':`${strip(r)}<div class="rsub"><span><i class="sw cy"></i>${fmt(r.len*r.cyc)} ciclovía · ${pct}%</span><span><i class="sw st"></i>${fmt(r.len*(1-r.cyc))} pista</span>${r.ascend?`<span>↗ ${Math.round(r.ascend)} m</span>`:''}</div>`}
-      ${vehicle==='scooter'?(()=>{const e=energy(r,scoNow());return `<div class="rsub"><span>🔋 ${e.pct.toFixed(0)}% de batería${e.learned?' (según tus viajes)':''}</span>${battNowPct()!=null?`<span style="font-weight:600;color:${battNowPct()-e.pct<10?'var(--red)':'var(--green)'}">llegas con ~${Math.max(0,Math.round(battNowPct()-e.pct))}%${battEst().real?'':' (estimado)'}</span>`:''}<span>${Math.round(e.wh)} Wh</span><span>${soles(e.cost)}</span><span>${e.trips>=2?Math.floor(e.trips/2)+' idas y vueltas por carga':'⚠ no alcanza ida y vuelta'}</span></div>`})():''}
-      ${r.walkM>15||r.dangerM>0?`<div class="rsub">${r.walkM>15?`<span><i class="sw walk"></i>${fmt(r.walkM)} a pie (bájate)</span>`:''}${r.dangerM>0?'<span style="color:var(--red);font-weight:600">⚠ Pasa por rampa o vía rápida</span>':''}</div>`:''}
-      ${r.nodes?`<div class="rsub"><span>🚦 ${r.nodes.filter(x=>x.kind==='signal').length} semáforos</span><span>⚠ ${r.nodes.filter(x=>x.kind==='unc').length} cruces sin semáforo</span>${r.stepsM>0?'<span style="color:var(--red);font-weight:600">Tiene gradas</span>':'<span style="color:var(--green)">Sin gradas</span>'}${r.bridgeM>0?'<span>Puente peatonal</span>':''}</div>`:'<div class="rsub">Puede incluir puentes peatonales con gradas</div>'}
-    </button>`}).join('')+'</div>'+(vehicle==='scooter'?`<div class="batt" style="margin:10px 0 0"><label>🔋 Batería del scooter ahora${battEst()&&!battEst().real?` · estimada <b>${battNowPct()}%</b>`:''}<br><input id="battNow" type="number" inputmode="numeric" min="1" max="100" placeholder="${battEst()&&!battEst().real?'¿cuánto marca?':'—'}" value="${battEst()&&battEst().real&&battEst().age<1800000?battNowPct():''}"> %</label></div><p class="muted" style="margin:4px 2px 0;font-size:13px">Escríbela cuando la veas (en el scooter o en la app de Grin): con cada dato la estimación se vuelve más exacta.</p><button class="lnk" id="bCmp">Comparar scooters en esta ruta ›</button>`:'')+`<button class="go" id="bGo"><span>Ir</span><small>${routes[sel]?fmtMin(routes[sel].min)+' · '+fmt(routes[sel].len):''}</small></button>`;
+      ${pct==null?'<div class="rsub">Indica nombres de calles · sin datos de ciclovía</div>':`${strip(r)}<div class="rsub"><span><i class="sw cy"></i>${fmt(r.len*r.cyc)} ciclovía · ${pct}%</span><span><i class="sw st"></i>${fmt(r.len*(1-r.cyc))} pista</span>${r.ascend?`${it('up',Math.round(r.ascend)+' m')}`:''}</div>`}
+      ${vehicle==='scooter'?(()=>{const e=energy(r,scoNow());return `<div class="rsub">${it('batt',e.pct.toFixed(0)+'% de batería'+(e.learned?' (según tus viajes)':''))}${battNowPct()!=null?`<span style="font-weight:600;color:${battNowPct()-e.pct<10?'var(--red)':'var(--green)'}">llegas con ~${Math.max(0,Math.round(battNowPct()-e.pct))}%${battEst().real?'':' (estimado)'}</span>`:''}<span>${Math.round(e.wh)} Wh</span><span>${soles(e.cost)}</span><span>${e.trips>=2?Math.floor(e.trips/2)+' idas y vueltas por carga':it('warn','no alcanza ida y vuelta','var(--red)')}</span></div>`})():''}
+      ${r.walkM>15||r.dangerM>0?`<div class="rsub">${r.walkM>15?`<span><i class="sw walk"></i>${fmt(r.walkM)} a pie (bájate)</span>`:''}${r.dangerM>0?it('warn','<b>Pasa por rampa o vía rápida</b>','var(--red)'):''}</div>`:''}
+      ${r.nodes?`<div class="rsub">${it('light',r.nodes.filter(x=>x.kind==='signal').length+' semáforos')}${it('warn',r.nodes.filter(x=>x.kind==='unc').length+' cruces sin semáforo')}${r.stepsM>0?'<span style="color:var(--red);font-weight:600">Tiene gradas</span>':'<span style="color:var(--green)">Sin gradas</span>'}${r.bridgeM>0?'<span>Puente peatonal</span>':''}</div>`:'<div class="rsub">Puede incluir puentes peatonales con gradas</div>'}
+    </button>`}).join('')+'</div>'+(vehicle==='scooter'?`<div class="batt" style="margin:10px 0 0"><label>Batería del scooter ahora${battEst()&&!battEst().real?` · estimada <b>${battNowPct()}%</b>`:''}<br><input id="battNow" type="number" inputmode="numeric" min="1" max="100" placeholder="${battEst()&&!battEst().real?'¿cuánto marca?':'—'}" value="${battEst()&&battEst().real&&battEst().age<1800000?battNowPct():''}"> %</label></div><p class="muted" style="margin:4px 2px 0;font-size:13px">Escríbela cuando la veas (en el scooter o en la app de Grin): con cada dato la estimación se vuelve más exacta.</p><button class="lnk" id="bCmp">Comparar scooters en esta ruta ›</button>`:'')+`<button class="go" id="bGo"><span>Ir</span><small>${routes[sel]?fmtMin(routes[sel].min)+' · '+fmt(routes[sel].len):''}</small></button>`;
   document.body.classList.toggle('planning',routes.length>0);
   $('bGo').onclick=()=>askBatt(startNav);
-  if($('battNow'))$('battNow').onchange=e=>{const v=+e.target.value;if(!(v>0&&v<=100))return;if(battRead(v))toast('🔋 Aprendí cuánto gasta tu scooter',2500);renderSettings();renderRoutes()};
+  if($('battNow'))$('battNow').onchange=e=>{const v=+e.target.value;if(!(v>0&&v<=100))return;if(battRead(v))toast('Aprendí cuánto gasta tu scooter',2500,'batt');renderSettings();renderRoutes()};
   if($('bCmp'))$('bCmp').onclick=openCompare;
   const rk=routes.map(r=>Math.round(r.len)).join();$('routes').classList.toggle('noanim',rk===lastRK);lastRK=rk;
   if(planMore){const g=$('routes').querySelector('.routes');if(g)g.insertAdjacentHTML('beforeend','<div class="more"><span class="spin"></span>Buscando más opciones…</div>')}
@@ -1450,7 +1582,7 @@ function renderRoutes(){
 let lastRK='';
 $('routes').addEventListener('click',e=>{const c=e.target.closest('[data-r]');if(!c)return;pickRoute(+c.dataset.r)});
 function pickRoute(i){if(!routes[i])return;sel=i;planPick=routes[i];renderRoutes();drawRoutes(false);flyRoute(routes[i])}
-const C_GREEN='#34c759',C_ORANGE='#ff9500',C_PURPLE='#af52de';
+const C_GREEN='#1fb855',C_ORANGE='#ff8000',C_PURPLE='#af52de';
 const svLink=(la,lo)=>`<a class="sv" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${la.toFixed(6)},${lo.toFixed(6)}" target="_blank" rel="noopener">Ver en Street View ›</a>`;
 function paintRoute(r){
   segGroup.clearLayers();casing.setLatLngs(r.pts);
@@ -1458,11 +1590,12 @@ function paintRoute(r){
   plainLine.setLatLngs([]);
   r.runs.forEach(x=>{
     const seg=r.pts.slice(x.i0,x.i1+1),mid=seg[Math.floor(seg.length/2)];
-    const st=x.t==='cy'?{color:C_GREEN,weight:7,opacity:1,lineCap:'round'}:x.t==='walk'?{color:C_PURPLE,weight:7,opacity:1,dashArray:'2 9',lineCap:'round'}:{color:C_ORANGE,weight:7,opacity:1,dashArray:'1 11',lineCap:'round'};
+    // sólidas y del mismo grosor (antes la pista era una línea de puntitos que se veía improvisada); a pie, puntos grandes
+    const st=x.t==='cy'?{color:C_GREEN,weight:7.5,opacity:1,lineCap:'round',lineJoin:'round'}:x.t==='walk'?{color:C_PURPLE,weight:7.5,opacity:1,dashArray:'0.1 12',lineCap:'round'}:{color:C_ORANGE,weight:7.5,opacity:1,lineCap:'round',lineJoin:'round'};
     const l=L.polyline(seg,st).addTo(segGroup);
     const label=x.t==='cy'?(x.qs?`Ciclovía · ${fmt(x.qs.reduce((a,q)=>a+q[1]-q[0],0))} sin confirmar con fotos`:'Ciclovía'):x.t==='walk'?'Tramo peatonal: bájate y camina':'Pista sin ciclovía';
     l.bindPopup(`<div class="pop"><b>${label}</b><small>${fmt(x.to-x.from)}</small>${svLink(mid[0],mid[1])}</div>`);
-    if(x.t!=='cy')L.polyline(seg,{color:x.t==='walk'?C_PURPLE:C_ORANGE,weight:3,opacity:.9,interactive:false}).addTo(segGroup);
+    if(x.t==='walk')L.polyline(seg,{color:C_PURPLE,weight:2.5,opacity:.55,interactive:false}).addTo(segGroup);
   });
   (r.dangerPts||[]).forEach(p=>L.marker([p.lat,p.lon],{icon:nodeIcon('dg')}).bindPopup(`<div class="pop"><b>Rampa o vía rápida</b><small>La ruta pasa por una vía donde no se permite caminar o por una rampa de intercambio. Revisa si es seguro.</small>${svLink(p.lat,p.lon)}</div>`).addTo(segGroup));
 }
@@ -1503,12 +1636,12 @@ function renderCycBox(){
       for(let i=0;i<w.g.length;i+=4)o.d=Math.min(o.d,dist(p,w.g[i]))}}
   const list=Object.values(g).filter(x=>x.name!=='(sin nombre)'&&x.len>100).sort((a,b)=>a.d-b.d).slice(0,10);
   const base=cycBase();
-  $('cycBox').innerHTML=(have?`<div class="li"><span>🗺 Datos de OpenStreetMap</span><span>${base?'al '+fmtDate(base):'—'}</span></div><div class="li"><span>🚲 Ciclovías en ~4 km a la redonda</span><span>${fmt(tot)}</span></div>`+
+  $('cycBox').innerHTML=(have?`<div class="li">${lab('map','#30b0c7','Datos de OpenStreetMap')}<span>${base?'al '+fmtDate(base):'—'}</span></div><div class="li">${lab('bike','#1fb855','Ciclovías en ~4 km a la redonda')}<span>${fmt(tot)}</span></div>`+
     list.map(x=>{const k=Object.keys(x.kinds).sort((a,b)=>x.kinds[b]-x.kinds[a])[0];
       return `<div class="li"><span>${esc(x.name)}<br><small style="color:var(--ink2)">${CYC_KIND[k]} · ${fmt(x.len)}${x.ts?' · editada '+fmtDate(x.ts):''}</small></span><span>${fmt(x.d)}</span></div>`}).join('')
     :'<div class="li"><span style="color:var(--ink2)">Se cargan al planear una ruta o al acercar el mapa.</span></div>')+
-    (()=>{const v=Object.values(mapa),c=v.filter(m=>m[0]==='cy').length,x=v.length-c;return `<div class="li"><span>✏️ Tus correcciones<br><small style="color:var(--ink2)">Navegando, toca el cartel «Ciclovía / Sin ciclovía» cuando esté mal, y otra vez donde termina el error</small></span><span>${v.length?`+${fmt(c*45)} con<br>${fmt(x*45)} sin`:'ninguna'}</span></div>`})()+
-    '<button class="li" id="bCycUpd"><span>🔄 Actualizar ciclovías ahora</span><span>›</span></button>';
+    (()=>{const v=Object.values(mapa),c=v.filter(m=>m[0]==='cy').length,x=v.length-c;return `<div class="li"><span class="lab"><i class="sq" style="background:#ff9500">${ic('pencil',14)}</i><span>Tus correcciones<br><small style="color:var(--ink2)">Navegando, toca el cartel «Ciclovía / Sin ciclovía» cuando esté mal, y otra vez donde termina el error</small></span></span><span>${v.length?`+${fmt(c*45)} con<br>${fmt(x*45)} sin`:'ninguna'}</span></div>`})()+
+    `<button class="li" id="bCycUpd">${lab('refresh','#0a84ff','Actualizar ciclovías ahora')}<span>›</span></button>`;
 }
 $('cycBox').addEventListener('click',async e=>{if(!e.target.closest('#bCycUpd'))return;
   const p=me?[me.lat,me.lon]:[map.getCenter().lat,map.getCenter().lng];
@@ -1519,7 +1652,7 @@ $('cycBox').addEventListener('click',async e=>{if(!e.target.closest('#bCycUpd'))
 renderCycBox();
 function drawRoutes(fit){
   altGroup.clearLayers();tipGroup.clearLayers();doneLine.setLatLngs([]);
-  routes.forEach((r,i)=>{if(i===sel)return;const l=L.polyline(r.pts,{color:'#8e8e93',weight:6,opacity:.45}).addTo(altGroup);l.on('click',ev=>{L.DomEvent.stop(ev);pickRoute(i)})});
+  routes.forEach((r,i)=>{if(i===sel)return;L.polyline(r.pts,{color:'#fff',weight:10,opacity:.9,interactive:false,lineCap:'round',lineJoin:'round'}).addTo(altGroup);const l=L.polyline(r.pts,{color:'#8fb6e8',weight:6,opacity:1,lineCap:'round',lineJoin:'round'}).addTo(altGroup);l.on('click',ev=>{L.DomEvent.stop(ev);pickRoute(i)})});
   route=routes[sel];route.lastI=0;paintRoute(route);paintNodes(route);
   // globos con el tiempo de cada ruta sobre el mapa (como Google Maps); tocar uno la elige
   routes.forEach((r,i)=>{const p=tipPoint(r,routes.filter(o=>o!==r));if(!p)return;
@@ -1622,17 +1755,37 @@ const SPK_ON='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke
 $('bMute').onclick=()=>{unlockAudio();muted=!muted;$('bMute').innerHTML=muted?SPK_OFF:SPK_ON;$('bMute').classList.toggle('off',muted);if(!muted)say('Voz activada')};
 
 /* ---------- ubicación en tiempo real ---------- */
-const meIcon=L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:`<div class="me" id="meEl"><div class="halo"></div><div class="d"></div><svg class="ar" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#fff" opacity=".95"/><path d="M20 7 L30 30 L20 25 L10 30 Z" fill="#007aff"/></svg></div>`});
+const meIcon=L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],html:`<div class="me" id="meEl"><div class="halo"></div><div class="d"></div><svg class="ar" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#fff"/><circle cx="22" cy="22" r="17" fill="#0a84ff"/><path d="M22 10.5 30 30.5 22 26.2 14 30.5z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>`});
 let meMarker=null,accCircle=null,shown=null,anim=null,heading=null,lastFix=null,watchId=null,firstFix=true;
 // hu = rumbo "continuo" (sin salto de 359° a 0°): la flecha y el mapa giran con el MISMO ángulo y la misma animación,
 // así la flecha queda quieta apuntando arriba mientras el mapa gira por debajo. Cambios de menos de 2° se ignoran (temblor).
-let hu=null;
+/* Giro SUAVE (registros del 10 y 11-dic): antes cada dato nuevo de rumbo disparaba una transición CSS de 0,45 s que se
+   cortaba con el siguiente, y detenido en un semáforo el mapa seguía a la brújula, que con el celular en el manubrio
+   salta 30–180° cada vez que mueves el timón (1 de cada 5 lecturas). Ahora:
+   - el rumbo "objetivo" sale del GPS cuando avanzas; detenido se MANTIENE, y la brújula solo cuenta si se queda quieta ≥2,5 s;
+   - lo que ves (hu) persigue al objetivo cuadro a cuadro con un resorte amortiguado, máx. 90°/s, sin saltos ni frenazos. */
+let hu=null,hTarget=null,hRaf=0,hLastT=0,gpsHdAt=0;
+const angD=(a,b)=>((a-b)%360+540)%360-180;
 function setHeading(h){
   if(h==null||isNaN(h)||h<0)return;   // iOS manda -1 cuando no sabe el rumbo
-  if(hu==null)hu=h;else{const d=((h-hu)%360+540)%360-180;if(Math.abs(d)<2)return;hu+=d}
+  h=((h%360)+360)%360;
+  if(hu==null){hu=hTarget=h;applyHeading();return}
+  if(hTarget!=null&&Math.abs(angD(h,hTarget))<2)return;   // temblor
+  hTarget=h;
+  if(document.hidden){hu+=angD(hTarget,hu);applyHeading();return}   // sin pantalla no se anima
+  if(!hRaf){hLastT=performance.now();hRaf=requestAnimationFrame(hStep)}
+}
+function hStep(t){
+  const dt=Math.min(.1,Math.max(0,(t-hLastT)/1000));hLastT=t;
+  const d=angD(hTarget,hu);
+  if(Math.abs(d)<0.3){hu+=d;applyHeading();hRaf=0;return}
+  let s=d*(1-Math.exp(-dt/0.32));const mx=90*dt;if(s>mx)s=mx;else if(s<-mx)s=-mx;
+  hu+=s;applyHeading();hRaf=requestAnimationFrame(hStep);
+}
+function applyHeading(){
   heading=((hu%360)+360)%360;
   const el=document.getElementById('meEl');
-  if(el){el.classList.add('hd');const rot=el.querySelector('.ar'),halo=el.querySelector('.halo');rot.style.transform=`rotate(${hu.toFixed(1)}deg)`;halo.style.transform=`rotate(${hu.toFixed(1)}deg)`}
+  if(el){el.classList.add('hd');const r=`rotate(${hu.toFixed(2)}deg)`;el.querySelector('.ar').style.transform=r;el.querySelector('.halo').style.transform=r}
   if(rotActive&&follow)rotTo();
 }
 /* mapa que gira con tu rumbo (como Google Maps). El contenedor del mapa es un cuadrado grande centrado EN TI y se gira con CSS
@@ -1653,7 +1806,7 @@ function rotExit(){
 }
 function rotTo(){
   if(hu==null)return;rotAng=-hu;
-  $('map').style.transform=`translateY(${rotOff}px) rotate(${rotAng.toFixed(1)}deg)`;
+  $('map').style.transform=`translateY(${rotOff}px) rotate(${rotAng.toFixed(2)}deg)`;
 }
 function renderRot(){const b=$('bRot');b.classList.toggle('off',!rotOn);b.setAttribute('aria-label',rotOn?'Mapa con el norte arriba':'Girar el mapa con tu rumbo')}
 $('bRot').onclick=()=>{rotOn=!rotOn;store.set('rotOn',rotOn);renderRot();logEv('giro-mapa',rotOn);
@@ -1664,23 +1817,24 @@ renderRot();
    Sirve sobre todo detenido o lento, cuando el GPS no sabe hacia dónde apuntas. */
 let compass=null,compassL=null,webCompass=false,cmpLogT=0;
 const compassFresh=()=>compass&&Date.now()-compass.t<4000;
-// la brújula llega "a saltos" (solo cuando cambia ≥2°) y tiembla con el iPhone en la mano: el valor que se usa (cmpS)
-// persigue al real (cmpRaw) un 30% cada 100 ms hasta alcanzarlo. Así gira suave y sin quedarse corto.
-let cmpRaw=null,cmpS=null,cmpTimer=null;
+// la brújula llega "a saltos" (solo cuando cambia ≥2°). Andando coincide con el GPS (diferencia típica 2°), pero detenido
+// salta cuando mueves el manubrio. cmpAnchor marca desde cuándo está quieta (sin saltos de más de 8°).
+let cmpAnchor=null,cmpTimer=null;
 function onCompass(h){
   if(h==null||isNaN(h)||h<0)return;
-  const now=Date.now();cmpRaw=h;
-  if(cmpS==null||!compass||now-compass.t>3000)cmpS=h;
-  compass={h:cmpS,t:now};
+  const now=Date.now();
+  compass={h,t:now};
+  if(!cmpAnchor||Math.abs(angD(h,cmpAnchor.h))>8)cmpAnchor={h,t:now};
   if(tlog&&now-cmpLogT>2000){cmpLogT=now;tlog.cmp.push([now-tlog.start,Math.round(h)])}
-  if(!cmpTimer)cmpTimer=setInterval(cmpStep,100);
-  cmpStep();
+  if(!(navOn||recOn))setHeading(h);   // mirando el mapa con el celular en la mano: la brújula directo (igual se anima suave)
+  else headingIdle();
+  if(!cmpTimer)cmpTimer=setInterval(headingIdle,700);
 }
-function cmpStep(){
-  const d=((cmpRaw-cmpS)+540)%360-180;
-  if(Math.abs(d)<1){clearInterval(cmpTimer);cmpTimer=null}else cmpS=(cmpS+d*0.3+360)%360;
-  compass={h:cmpS,t:compass?compass.t:Date.now()};
-  if((navOn||recOn)&&!(me&&me.spd>2.5))setHeading(cmpS);
+const cmpStable=()=>compass&&cmpAnchor&&Date.now()-cmpAnchor.t>=2500&&Date.now()-compass.t<120000;
+// navegando o grabando: sin rumbo del GPS desde hace 5 s (detenido o muy lento) solo se usa una brújula quieta
+function headingIdle(){
+  if(!(navOn||recOn)||Date.now()-gpsHdAt<5000)return;
+  if(cmpStable())setHeading(compass.h);
 }
 function startCompass(){
   if(NATIVE){
@@ -1693,16 +1847,18 @@ function startCompass(){
     DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')on()}).catch(()=>{});
   else on();
 }
-function stopCompass(){if(NATIVE)try{Voz.stopHeading().catch(()=>{})}catch(e){}}
-function animateTo(ll,ms=900){
+function stopCompass(){if(NATIVE)try{Voz.stopHeading().catch(()=>{})}catch(e){}compass=null;cmpAnchor=null}
+function animateTo(ll,ms=1000){
   if(!shown){shown=ll;meMarker.setLatLng(ll);return}
   cancelAnimationFrame(anim);
   // pantalla apagada: solo se anota dónde estás. Antes, al abrir la app, el mapa "viajaba" desde el último punto visto
   // (a veces km atrás) cargando todas las imágenes del camino de golpe
   if(document.hidden){shown=ll;meMarker.setLatLng(ll);return}
   if(dist(shown,ll)>150){shown=ll;meMarker.setLatLng(ll);if((navOn||recOn)&&follow)followCam(ll,false);return}
+  // movimiento a velocidad constante entre lecturas (llegan cada ~1 s). Antes era "acelera y frena" en cada lectura y
+  // el mapa avanzaba a tirones.
   const a=shown,t0=performance.now();
-  const step=t=>{const k=Math.min(1,(t-t0)/ms),e=k<.5?2*k*k:1-(-2*k+2)**2/2;shown=[a[0]+(ll[0]-a[0])*e,a[1]+(ll[1]-a[1])*e];meMarker.setLatLng(shown);if((navOn||recOn)&&follow)followCam(shown,false);if(k<1)anim=requestAnimationFrame(step)};
+  const step=t=>{const k=Math.min(1,(t-t0)/ms),e=k;shown=[a[0]+(ll[0]-a[0])*e,a[1]+(ll[1]-a[1])*e];meMarker.setLatLng(shown);if((navOn||recOn)&&follow)followCam(shown,false);if(k<1)anim=requestAnimationFrame(step)};
   anim=requestAnimationFrame(step);
 }
 // la cámara se pone un poco por delante de ti (en tu rumbo si el mapa gira, al norte si no), así ves más camino por delante
@@ -1761,13 +1917,16 @@ function onPos(p){
   if(!meMarker){meMarker=L.marker([me.lat,me.lon],{icon:meIcon,zIndexOffset:1000,interactive:false}).addTo(map);accCircle=L.circle([me.lat,me.lon],{radius:me.acc,stroke:false,fillColor:'#007aff',fillOpacity:.1,interactive:false}).addTo(map)}
   accCircle.setLatLng([me.lat,me.lon]).setRadius(Math.min(me.acc,150));
   // rumbo: el del GPS si vas a más de ~7 km/h; más lento, la brújula del iPhone; si no hay, por el desplazamiento
-  if(c.heading!=null&&!isNaN(c.heading)&&c.heading>=0&&(me.spd||0)>2)setHeading(c.heading);
-  else if(compassFresh())setHeading(compass.h);
-  else if(lastFix&&dist(lastFix,[me.lat,me.lon])>4)setHeading(bearing(lastFix,[me.lat,me.lon]));
-  if(!lastFix||dist(lastFix,[me.lat,me.lon])>4)lastFix=[me.lat,me.lon];
+  // (por debajo de ~8 km/h el rumbo del GPS da saltos de más de 40°: se mantiene el último bueno)
+  if(c.heading!=null&&!isNaN(c.heading)&&c.heading>=0&&(me.spd||0)>2.2&&!(me.acc>30)){setHeading(c.heading);gpsHdAt=Date.now()}
+  else if(Date.now()-gpsHdAt>5000){
+    if(cmpStable())setHeading(compass.h);
+    else if(!compass&&lastFix&&me.acc<25&&dist(lastFix,[me.lat,me.lon])>8)setHeading(bearing(lastFix,[me.lat,me.lon]));
+  }
+  if(!lastFix||dist(lastFix,[me.lat,me.lon])>8)lastFix=[me.lat,me.lon];
   if(firstFix&&!route){firstFix=false;map.setView([me.lat,me.lon],15)}
   if(navOn){
-    if(trip&&prev&&me.acc<35&&prev.acc<35){const d=dist([prev.lat,prev.lon],[me.lat,me.lon]);if(d>2&&d<120)trip.dist+=d}
+    if(trip&&prev&&me.acc<35&&prev.acc<35){const d=dist([prev.lat,prev.lon],[me.lat,me.lon]),dt=Math.max(1,((me.t||0)-(prev.t||0))/1000);if(d>2&&d<120&&!(d>15&&d/dt>14))trip.dist+=d}
     // tu camino real (cada ≥15 m): para comparar al final con otras rutas y aprender tu ruta habitual
     if(trip&&me.acc<35){const lp=trip.path[trip.path.length-1];if(!lp||dist([lp[0],lp[1]],[me.lat,me.lon])>=15)trip.path.push([me.lat,me.lon,me.t||Date.now()])}
     // tras recuperar un viaje: el hueco sin app cuenta en línea recta
@@ -1813,7 +1972,7 @@ $('bMark').onclick=()=>{
   let run=null;if(navOn&&route&&route.runs){const n=nearestOnRoute([me.lat,me.lon]),k=runAt(n.along);run={tramo:k!=null?route.runs[k].t:null,distRuta:Math.round(n.d)}}
   logEv('marca',{lat:+me.lat.toFixed(6),lon:+me.lon.toFixed(6),acc:Math.round(me.acc||0),...run});
   if(tlog)tlog.marks=(tlog.marks||0)+1;
-  toast('🚩 Marcado. Queda en el registro del viaje para revisarlo',3000);say('Marcado',{force:true});
+  toast('Marcado. Queda en el registro del viaje para revisarlo',3000,'flag');say('Marcado',{force:true});
 };
 function runAt(along){if(!route.runs)return null;const k=route.runs.findIndex(x=>along>=x.from&&along<x.to);return k<0?route.runs.length-1:k}
 function navShow(){
@@ -1949,7 +2108,7 @@ $('sumOk').onclick=()=>{
     if(a>0&&a<=100)learned=battRead(a,S.sco,S.kmEnd-S.d/1000)||learned;
     if($('battB').value!==''&&b>=0&&b<=100)learned=battRead(b,S.sco,S.kmEnd)||learned;
     if(a||$('battB').value!==''){renderSettings();if(routes.length)renderRoutes()}
-    if(learned){const sc=SCOOTERS.find(s=>s.id===S.sco);toast(`🔋 Aprendido: ${sc?sc.name.replace(/\s*\(.*\)/,''):'scooter'} gasta ~${(battWhkm(sc)||0).toFixed(1).replace('.',',')} Wh/km`,3500)}
+    if(learned){const sc=SCOOTERS.find(s=>s.id===S.sco);toast(`Aprendido: ${sc?sc.name.replace(/\s*\(.*\)/,''):'scooter'} gasta ~${(battWhkm(sc)||0).toFixed(1).replace('.',',')} Wh/km`,3500)}
   }
   lastSum=null;
 };
@@ -1978,15 +2137,15 @@ async function tripInsight(f,t,time,startTs,path,veh,own){
   if(others.length&&base-others[0].secs>Math.max(180,base*0.1)){
     const o=others[0];save=Math.round((base-o.secs)/60);kind='alt';
     const cy=o.r.cyc!=null?` (${Math.round(o.r.cyc*100)}% ciclovía)`:'';
-    html=`💡 <b>Por la ruta «${esc(o.r.label)}»${cy} habrías tardado unos ${save} min menos</b>, según tus velocidades reales en esas calles.<br><button id="bTipShow">Ver esa ruta en el mapa</button>`;
+    html=`${ic('bulb',16,'tipi')} <b>Por la ruta «${esc(o.r.label)}»${cy} habrías tardado unos ${save} min menos</b>, según tus velocidades reales en esas calles.<br><button id="bTipShow">Ver esa ruta en el mapa</button>`;
     spoken=`Consejo: por la ruta ${o.r.label} habrías tardado unos ${save} minutos menos.`;
     tipR=o.r;
   }else if(time<fastest.secs-Math.max(120,fastest.secs*0.08)){
     save=Math.round((fastest.secs-time)/60);kind='tuya';
-    html=`🏆 <b>Tu camino fue unos ${save} min más rápido</b> que las rutas que yo calculaba. Lo guardé como «Tu ruta habitual» con tu tiempo real y aprendí tu velocidad en esas calles: la próxima vez la tendré en cuenta.`;
+    html=`${ic('trophy',16,'tipi')} <b>Tu camino fue unos ${save} min más rápido</b> que las rutas que yo calculaba. Lo guardé como «Tu ruta habitual» con tu tiempo real y aprendí tu velocidad en esas calles: la próxima vez la tendré en cuenta.`;
     spoken=`Buen camino: fuiste unos ${save} minutos más rápido de lo que yo calculaba. Ya lo aprendí.`;
   }else{
-    html='✅ Fuiste por una de las rutas más rápidas para este trayecto.';
+    html=ic('check',16,'tipi')+' Fuiste por una de las rutas más rápidas para este trayecto.';
   }
   logEv('consejo',{kind,save,rutas:est.map(x=>({label:x.r.label,min:Math.round(x.secs/60),igual:x.same}))});
   // el registro ya se guardó: se le agrega el consejo
@@ -2025,6 +2184,7 @@ function startRec(){
 }
 function updateRec(){
   if(!recOn)return;
+  recAuto();if(!recOn)return;
   const el=(Date.now()-rec.start)/1000,km=x=>x.toFixed(1).replace('.',',');
   $('nText').textContent='Sin indicaciones · aprendiendo de tu viaje';
   $('nEta').textContent=fmtDur(el);
@@ -2034,17 +2194,31 @@ function updateRec(){
 }
 function recTick(){
   const p=[me.lat,me.lon];animateTo(p);
+  recAuto();if(!recOn)return;
   if(!(me.acc<35))return;
   const t=me.t||Date.now(),last=rec.pts[rec.pts.length-1],raw=rec.raw;rec.raw=[me.lat,me.lon,t];
   // salto del GPS: se compara con la última lectura recibida, no con el último punto guardado
   if(raw){const dj=dist([raw[0],raw[1]],p);if(dj>150&&dj/Math.max((t-raw[2])/1000,1)>15)return}
   if(last){
     const d=dist([last[0],last[1]],p),dt=(t-last[2])/1000,still=me.spd!=null&&me.spd<0.5&&d<10;
+    // salto corto imposible (registro del 11-dic: posiciones viejas que vuelven 20–60 m atrás en 1 s): no se suma
+    if(d>15&&d/Math.max(dt,1)>14)return;
     if((still||d<3)&&dt<5)return;          // detenido: un punto cada 5 s basta para medir la espera
     if(!still)rec.dist+=d;
+    // último momento en que de verdad avanzabas: sirve para cortar el tiempo quieto al llegar
+    // (dentro de un edificio el GPS "camina" 10–30 m sin velocidad: eso no cuenta como avanzar)
+    if(me.spd>1||(me.spd==null&&d>25&&me.acc<=20)){rec.moveT=t;rec.moveI=rec.pts.length}
   }
   rec.pts.push([me.lat,me.lon,t,Math.round(me.acc),me.spd]);
   if(rec.pts.length%20===0)store.set('recDraft',rec);   // por si iOS cierra la app a mitad del viaje
+}
+/* al llegar te olvidas de tocar "Finalizar" (registros: 1, 2 y 7 minutos de más, y un consejo de "ahorrabas 5 min" falso
+   por eso). Quieto 4 min cerca de Casa/Trabajo, o 15 min en cualquier lugar, la grabación termina sola. */
+function recAuto(){
+  if(!recOn||!rec||!rec.moveT||rec.dist<800)return;
+  const idle=Date.now()-rec.moveT,B=rec.pts[rec.moveI]||rec.pts[rec.pts.length-1];if(!B)return;
+  const nearFav=['home','work'].some(k=>favs[k]&&dist([favs[k].lat,favs[k].lon],[B[0],B[1]])<300);
+  if(idle>(nearFav?240000:900000)){logEv('fin-automatico',{quieto:Math.round(idle/1000),cerca:nearFav});say('Llegaste. Guardé el viaje.',{force:true});finishRec()}
 }
 async function finishRec(recovered){
   if(!rec)return;
@@ -2056,7 +2230,10 @@ async function finishRec(recovered){
     $('panel').style.display='';$('fab').style.display=$('bSet').style.display='';
     document.getElementById('meEl')?.classList.remove('nav');
   }
-  const pts=r0.pts,end=recovered&&pts.length?pts[pts.length-1][2]:Date.now(),time=(end-r0.start)/1000,d=r0.dist;
+  let pts=r0.pts,end=recovered&&pts.length?pts[pts.length-1][2]:Date.now();
+  // el tiempo quieto después de llegar no cuenta (ni para el tiempo, ni para aprender semáforos, ni para el consejo)
+  if(r0.moveT&&end-r0.moveT>60000&&r0.moveI!=null){logEv('fin-recortado',{quieto:Math.round((end-r0.moveT)/1000)});pts=pts.slice(0,r0.moveI+1);end=r0.moveT}
+  const time=(end-r0.start)/1000,d=r0.dist;
   showSummary('Viaje grabado',time,d,r0.veh);
   if(!recovered)logFinish({time:Math.round(time),dist:Math.round(d),puntos:pts.length});
   if(!(d>500&&time>120&&pts.length>=5)){$('sumNote').textContent='Viaje muy corto: no se guardó.';return}
@@ -2270,8 +2447,8 @@ function navTick(){
   const onRoute=n.d<Math.max(25,(me.acc||0));
   // pegar la flecha a la ruta si estás sobre ella (más estable), si no mostrar la posición real
   animateTo(onRoute?n.pt:raw);
-  // lento y sin brújula: la flecha sigue la dirección de la ruta
-  if(onRoute&&(!(me.spd>2)||heading==null)&&!compassFresh())setHeading(n.brg);
+  // al empezar (sin rumbo todavía) la flecha sigue la dirección de la ruta; detenido se mantiene el último rumbo
+  if(onRoute&&(heading==null||(Date.now()-gpsHdAt>5000&&!compass)))setHeading(n.brg);
   doneLine.setLatLngs(route.pts.slice(0,n.i+1).concat([n.pt]));doneLine.bringToFront();
   const remain=Math.max(0,route.len-n.along);lastNav={remain};
   learnTick(n,raw);
@@ -2291,8 +2468,8 @@ function navTick(){
   if(k!=null){
     const cur=route.runs[k],left=cur.to-n.along,lane=$('lane');fixTick(n.brg);navLane=fix?fix.t:cur.t;$('ntop').dataset.lane=navLane;
     lane.style.display='block';lane.className=cur.t;
-    lane.textContent=(cur.t==='cy'?(qAt(cur,n.along)?'🚲 Posible ciclovía':'🚲 Ciclovía'):cur.t==='walk'?'🚶 Bájate y camina':'⚠ Sin ciclovía')+(k<route.runs.length-1?' · '+fmt(left):'');
-    if(fix){lane.className=fix.t;lane.textContent=`✏️ ${fix.t==='cy'?'Aquí SÍ hay':'Aquí NO hay'} ciclovía · toca donde termina`}
+    lane.innerHTML=(cur.t==='cy'?ic('bike',15)+(qAt(cur,n.along)?'Posible ciclovía':'Ciclovía'):cur.t==='walk'?ic('walk',15)+'Bájate y camina':ic('warn',15)+'Sin ciclovía')+(k<route.runs.length-1?' · '+fmt(left):'');
+    if(fix){lane.className=fix.t;lane.innerHTML=`${ic('pencil',15)}${fix.t==='cy'?'Aquí SÍ hay':'Aquí NO hay'} ciclovía · toca donde termina`}
     const nx=route.runs[k+1];
     if(nx&&!fix&&!(nx.t==='walk'&&route.len-nx.from<60)){
       const nl=fmt(nx.to-nx.from).replace(',',' coma ');
@@ -2404,7 +2581,7 @@ async function logList(){
 const logLabel=n=>{const m=n.match(/viaje-(\d+)-(\d+)-(\d+)-(\d\d)(\d\d)-(\w+)/);return m?`${m[3]}/${m[2]} ${m[4]}:${m[5]} · ${m[6]==='navegacion'?'navegación':'grabado'}`:n};
 async function renderLogs(){
   const names=await logList();
-  $('logBox').innerHTML=names.length?names.slice(0,10).map(n=>`<button class="li" data-log="${esc(n)}"><span>📄 ${esc(logLabel(n))}</span><span>Compartir ⇪</span></button>`).join(''):'<div class="li"><span style="color:var(--ink2)">Aún no hay registros. Se crean al navegar o grabar un viaje.</span></div>';
+  $('logBox').innerHTML=names.length?names.slice(0,10).map(n=>`<button class="li" data-log="${esc(n)}">${lab('doc','#8e8e93',esc(logLabel(n)))}<span>${ic('share',16)}</span></button>`).join(''):'<div class="li"><span style="color:var(--ink2)">Aún no hay registros. Se crean al navegar o grabar un viaje.</span></div>';
 }
 $('logBox').onclick=async e=>{
   const n=e.target.closest('[data-log]')?.dataset.log;if(!n)return;
@@ -2518,7 +2695,7 @@ function renderRecent(){
     const base=typeof cycBase==='function'?cycBase():null;$('det-cyc').textContent=base?'al '+fmtDate(base):'';
     const mine=trips.filter(t=>(t.veh||'bike')===vehicle),km=mine.reduce((a,t)=>a+t.dist,0)/1000;
     const k=t=>{const x=typeKmh(t);return x?x.toFixed(1).replace('.',','):'—'};
-    $('setHero').innerHTML=`<span class="hv">${vehicle==='scooter'?'🛴':'🚲'}</span><span class="ht"><b>Lo que aprendí de ti</b><small>${mine.length?mine.length+' viajes · '+km.toFixed(1).replace('.',',')+' km':'Empieza a navegar o grabar un viaje'}</small>
+    $('setHero').innerHTML=`<span class="hv">${ic(vehicle==='scooter'?'scooter':'bike',28)}</span><span class="ht"><b>Lo que aprendí de ti</b><small>${mine.length?mine.length+' viajes · '+km.toFixed(1).replace('.',',')+' km':'Empieza a navegar o grabar un viaje'}</small>
       <span class="hk"><span><em>${k('cy')}</em>km/h ciclovía</span><span><em>${k('st')}</em>km/h pista</span>${vehicle==='scooter'&&battEst()?`<span><em>${Math.round(battEst().pct)}%</em>batería</span>`:''}</span></span>
       <svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
   }

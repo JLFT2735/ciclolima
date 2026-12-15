@@ -112,6 +112,10 @@ async function native(browser) {
       }
       const spread = Math.max(...pos.map(p => Math.hypot(p[0] - pos[0][0], p[1] - pos[0][1])));
       ok('la flecha se queda quieta en pantalla mientras el mapa gira', spread < 4, spread.toFixed(1) + ' px');
+      // registros 10/11-dic: detenido, la brújula salta 30–180° al mover el manubrio. El mapa no debe seguir esos saltos
+      await page.clock.runFor(1500);
+      const tf2 = await page.evaluate(() => document.getElementById('map').style.transform), ang2 = +((tf2.match(/rotate\((-?[\d.]+)deg/) || [])[1]);
+      ok('brújula saltando detenido: el mapa se queda en su rumbo', Math.abs(((ang2 + 130) % 360 + 540) % 360 - 180) <= 6, tf2);
     }
   }
   await page.clock.runFor(4000); await send(END, 0);
