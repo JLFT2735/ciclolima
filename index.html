@@ -194,6 +194,16 @@ body.osmbase .basemap{filter:grayscale(1) brightness(1.04) contrast(.92)}
 .fav small{font-size:13px;font-weight:500}
 /* grabar: fila con ícono, texto y flecha */
 .rec{flex-direction:row;align-items:center;gap:12px;padding:12px 12px 12px 14px}
+#predict{position:relative;margin-bottom:12px;animation:prIn .35s ease-out}
+@keyframes prIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#predict .pr{width:100%;border:0;border-radius:14px;background:var(--solid);padding:12px 44px 12px 12px;display:flex;align-items:center;gap:12px;text-align:left;color:var(--ink);font:inherit;box-shadow:0 1px 0 rgba(0,0,0,.04)}
+#predict .sq{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;color:#fff;flex:none}
+#predict .pt{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0}
+#predict .pt b{font-size:17px;font-weight:650}
+#predict .pt small{color:var(--ink2);font-size:13px;display:flex;align-items:center;gap:4px}
+#predict .pt small:first-child{color:#5856d6;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.02em}
+#predict .pgo{background:var(--blue,#0a84ff);color:#fff;font-weight:650;font-size:15px;border-radius:999px;padding:7px 15px;flex:none}
+#predict .prx{position:absolute;top:6px;right:6px;width:28px;height:28px;border:0;border-radius:50%;background:transparent;color:var(--ink3);font-size:13px}
 .rec .ri{width:36px;height:36px;border-radius:50%;background:rgba(255,59,48,.14);display:grid;place-items:center;flex:none}
 .rec .ri i{width:14px;height:14px;border-radius:50%;background:var(--red);display:block;box-shadow:0 0 0 3px rgba(255,59,48,.25)}
 .rec .rt2{flex:1;display:flex;flex-direction:column;gap:1px}
@@ -423,6 +433,8 @@ input[type=number]{-moz-appearance:textfield}
   </div>
   <ul class="sug" id="sug" hidden></ul>
 
+  <div id="predict" hidden></div>
+
   <div class="favs" id="favs">
     <button class="fav" data-fav="home"><span class="fi home"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h5v-6h3v6h5V10"/></svg></span><small>Casa</small></button>
     <button class="fav" data-fav="work"><span class="fi work"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7.5" width="18" height="12" rx="2.5"/><path d="M8.5 7.5V6a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v1.5M3 13h18"/></svg></span><small>Trabajo</small></button>
@@ -472,6 +484,10 @@ input[type=number]{-moz-appearance:textfield}
     <div class="sscroll">
       <p class="muted" style="margin:4px 6px 12px">Con cada viaje la app ajusta los tiempos a tu velocidad real, tus semáforos y tus horarios.</p>
       <div class="group list" id="learnBox"></div>
+      <div class="group list">
+        <button class="li" id="bAutoRec" role="switch"><span>Grabar sola cuando detecte que vas en camino</span><span class="tg" id="autoRecState"></span></button>
+      </div>
+      <p class="muted" style="margin:0 6px 12px">Con la app abierta, si vas a ritmo de bici unos 40 segundos, empieza a grabar para aprender. Al llegar termina sola. Si ibas en auto o bus, no lo usa.</p>
     </div>
   </div>
 
@@ -871,10 +887,10 @@ async function search(q){
   all=dedupe(all);const seen={};all=all.filter(x=>{const k=x.name.toLowerCase();seen[k]=(seen[k]||0)+1;return seen[k]<=2});
   renderSug(all.slice(0,10),all.length?'¿No está? Toca el mapa en el lugar exacto':'Sin resultados. Toca el mapa en el lugar exacto');
 }
-document.querySelectorAll('[data-clr]').forEach(b=>b.onclick=()=>{if(b.dataset.clr==='from')clearFrom();else{to=null;$('to').value='';toMarker.remove();clearRoutes()}});
+document.querySelectorAll('[data-clr]').forEach(b=>b.onclick=()=>{if(b.dataset.clr==='from')clearFrom();else{to=null;$('to').value='';toMarker.remove();clearRoutes();renderPredict()}});
 function clearFrom(){from=null;$('from').value='';fromMarker.remove();plan()}
 function setFromSilent(p){from={name:p.name,lat:p.lat,lon:p.lon};$('from').value=p.name;fromMarker.setLatLng([p.lat,p.lon]).addTo(map)}
-function setToSilent(p){to={name:p.name,lat:p.lat,lon:p.lon};$('to').value=p.name;toMarker.setLatLng([p.lat,p.lon]).addTo(map);dropPin(toMarker)}
+function setToSilent(p){to={name:p.name,lat:p.lat,lon:p.lon};$('to').value=p.name;toMarker.setLatLng([p.lat,p.lon]).addTo(map);dropPin(toMarker);renderPredict()}
 function dropPin(m){const el=m.getElement()&&m.getElement().firstElementChild;if(!el)return;el.classList.remove('drop');void el.offsetWidth;el.classList.add('drop')}
 function setFrom(p){setFromSilent(p);plan()}
 function setTo(p){setToSilent(p);plan()}
@@ -1128,6 +1144,92 @@ function frequentPlaces(){
   for(const t of trips){if(t.tLat==null)continue;const o=g.find(x=>dist([x.lat,x.lon],[t.tLat,t.tLon])<150);if(o)o.n++;else g.push({name:t.to,lat:t.tLat,lon:t.tLon,n:1})}
   return g.filter(x=>x.n>=2&&!['home','work'].some(k=>favs[k]&&dist([x.lat,x.lon],[favs[k].lat,favs[k].lon])<150)).sort((a,b)=>b.n-a.n).slice(0,3);
 }
+/* ---------- predicción: a dónde vas ahora ----------
+   Cada viaje guardado "vota" por su destino: vota más si salió cerca de donde estás, a una hora parecida, el mismo tipo
+   de día (semana o fin de semana) y hace poco. Si un destino junta más de la mitad de los votos, se sugiere.
+   Sin historial: de lunes a viernes, en la mañana desde Casa → Trabajo; en la tarde desde Trabajo → Casa. */
+const favAt=(lat,lon,r=300)=>['home','work'].find(k=>favs[k]&&dist([favs[k].lat,favs[k].lon],[lat,lon])<r);
+const tripStart=t=>t.date-(t.time||0)*1000;
+const dayMin=ms=>{const d=new Date(ms);return d.getHours()*60+d.getMinutes()};
+const isWeekend=ms=>new Date(ms).getDay()%6===0;
+const realTrip=t=>t.tLat!=null&&t.fLat!=null&&t.date&&t.to&&!/a medias/.test(t.to);
+function predictDest(now=Date.now(),here=me?[me.lat,me.lon]:null){
+  const m0=dayMin(now),we0=isWeekend(now),g=[];let tot=0;
+  for(const t of trips){
+    if(!realTrip(t))continue;const age=(now-t.date)/864e5;if(age<0||age>120)continue;
+    if(here&&dist(here,[t.tLat,t.tLon])<300)continue;           // ya estás ahí
+    let dm=Math.abs(dayMin(tripStart(t))-m0);dm=Math.min(dm,1440-dm);
+    const w=Math.exp(-((dm/75)**2))*(isWeekend(tripStart(t))===we0?1:0.15)*(here?(dist(here,[t.fLat,t.fLon])<400?1:0.2):1)*Math.exp(-age/45);
+    if(w<0.02)continue;tot+=w;
+    const k=favAt(t.tLat,t.tLon),lat=k?favs[k].lat:t.tLat,lon=k?favs[k].lon:t.tLon;
+    let o=g.find(x=>dist([x.lat,x.lon],[lat,lon])<200);
+    if(!o)g.push(o={lat,lon,name:k?favs[k].name:t.to,short:k?(k==='home'?'Casa':'Trabajo'):t.to.split(',')[0],k,s:0,n:0});
+    o.s+=w;o.n++;
+  }
+  g.sort((a,b)=>b.s-a.s);const b=g[0];
+  if(b&&b.s>=0.8&&b.s/tot>=0.55)return{...b,why:'hist'};
+  if(!we0&&here&&favs.home&&favs.work){
+    const h=new Date(now).getHours();
+    if(favAt(here[0],here[1],400)==='home'&&h>=5&&h<12)return{...favs.work,short:'Trabajo',k:'work',why:'rule',n:0};
+    if(favAt(here[0],here[1],400)==='work'&&h>=15)return{...favs.home,short:'Casa',k:'home',why:'rule',n:0};
+  }
+  return null;
+}
+// cuánto tardas de verdad entre esos dos puntos: la mediana de tus viajes, mejor si son a la misma hora del día
+function myTime(a,b,now=Date.now()){
+  const t=trips.filter(x=>realTrip(x)&&(x.veh||'bike')===vehicle&&dist([x.fLat,x.fLon],[a.lat,a.lon])<400&&dist([x.tLat,x.tLon],[b.lat,b.lon])<400);
+  const same=t.filter(x=>todKey(tripStart(x))===todKey(now)),use=same.length>=2?same:t;
+  if(!use.length)return null;const s=use.map(x=>x.time).sort((p,q)=>p-q);
+  return{secs:s[Math.floor(s.length/2)],n:use.length};
+}
+var predOff=0;
+function renderPredict(){
+  try{
+    const el=$('predict');if(!el)return;
+    const p=(navOn||recOn||to||Date.now()<predOff)?null:predictDest();
+    if(!p){el.hidden=true;el.innerHTML='';return}
+    const here=me?{lat:me.lat,lon:me.lon}:null,mt=here&&myTime(here,p),icn=p.k==='home'?'house':p.k==='work'?'work':'star',col=p.k==='home'?'#0a84ff':p.k==='work'?'#9a6436':'#ff9500';
+    const why=p.why==='hist'?(p.n>=3?'Sueles ir a esta hora':'Fuiste a esta hora'):'Es tu hora de siempre';
+    const eta=mt?` · ~${Math.round(mt.secs/60)} min · llegas ${clock(Date.now()+mt.secs*1000)}`:'';
+    el.innerHTML=`<button class="pr" id="prGo"><span class="sq" style="background:${col}">${ic(icn,17)}</span><span class="pt"><small>${ic('spark',12)} Sugerencia</small><b>¿Vas a ${esc(p.short)}?</b><small>${why}${eta}</small></span><span class="pgo">Ir</span></button><button class="prx" id="prX" aria-label="Ocultar sugerencia">✕</button>`;
+    el.hidden=false;
+    $('prGo').onclick=()=>{logEv('sugerencia-usada',{a:p.short,por:p.why});el.hidden=true;setTo({name:p.name,lat:p.lat,lon:p.lon})};
+    $('prX').onclick=()=>{predOff=Date.now()+3*3600e3;el.hidden=true};
+  }catch(e){}
+}
+setInterval(renderPredict,60000);
+window.predictDest=predictDest;   // para las pruebas
+/* tus costumbres: a qué hora sales y cuánto tardas en la ida y la vuelta, y si vas mejorando */
+function habitRows(){
+  let out='';const med=a=>a[Math.floor(a.length/2)],hm=m=>`${Math.floor(m/60)}:${String(Math.round(m%60)).padStart(2,'0')}`;
+  for(const [a,b,txt,icn,col] of [['home','work','Ida al trabajo','work','#9a6436'],['work','home','Vuelta a casa','house','#0a84ff']]){
+    if(!favs[a]||!favs[b])continue;
+    const t=trips.filter(x=>realTrip(x)&&(x.veh||'bike')===vehicle&&favAt(x.fLat,x.fLon,400)===a&&favAt(x.tLat,x.tLon,400)===b);
+    if(t.length<2)continue;
+    const dep=t.map(x=>dayMin(tripStart(x))).sort((p,q)=>p-q),s=t.map(x=>x.time).sort((p,q)=>p-q);
+    let trend='';
+    if(t.length>=6){const r=med(t.slice(0,3).map(x=>x.time).sort((p,q)=>p-q)),o=med(t.slice(3).map(x=>x.time).sort((p,q)=>p-q)),d=Math.round((o-r)/60);if(Math.abs(d)>=1)trend=d>0?` · ${d} min más rápido que antes`:` · ${-d} min más lento que antes`}
+    out+=`<div class="li">${lab(icn,col,txt)}<span>sales ~${hm(med(dep))} · ${Math.round(med(s)/60)} min (mejor ${Math.round(s[0]/60)})${trend}</span></div>`;
+  }
+  const wk=trips.filter(x=>x.date&&Date.now()-x.date<7*864e5&&(x.veh||'bike')===vehicle);
+  if(wk.length)out+=`<div class="li">${lab('chart','#34c759','Últimos 7 días')}<span>${wk.length} viajes · ${(wk.reduce((s,x)=>s+x.dist,0)/1000).toFixed(1).replace('.',',')} km</span></div>`;
+  return out;
+}
+/* detección de viaje: con la app abierta, si vas a ritmo de bici (9–40 km/h) unos 40 s y ya te alejaste 150 m, empieza a grabar sola */
+let autoRec=store.get('autoRec',true),mv=null;
+function autoDetect(){
+  if(!autoRec||navOn||recOn||!me||!(me.acc<30)){mv=null;return}
+  const t=me.t||Date.now(),v=me.spd;
+  if(v==null)return;
+  if(v<1||v>11){mv=null;return}                 // quieto, o demasiado rápido (auto o bus)
+  if(v<2.5)return;                               // despacio: no cuenta, pero tampoco reinicia
+  if(!mv){mv={t,p:[me.lat,me.lon],n:0};return}
+  mv.n++;
+  const d=dist(mv.p,[me.lat,me.lon]),dt=(t-mv.t)/1000;
+  if(dt>=40&&d>=150&&mv.n>=4&&d/dt<11){
+    const seed=mv;mv=null;startRec(seed);logEv('auto-grabar',{m:Math.round(d),s:Math.round(dt)});toast('Vas en camino: grabo el viaje para aprender',3500,'spark');
+  }
+}
 function learnedSpeed(){const t=trips.filter(x=>x.dist>1000&&x.time>180).slice(0,10);if(t.length<2)return null;return t.reduce((s,x)=>s+x.dist,0)/t.reduce((s,x)=>s+x.time,0)*3.6}
 const speedKmh=()=>vehicle==='scooter'?SCOOT_KMH:(speedSel!=='auto'?+speedSel:(learnedSpeed()||15));
 // "Tu ruta habitual" con tiempos reales medidos: se usa tu promedio por ese camino
@@ -1148,6 +1250,7 @@ function renderSettings(){
   const todRows=Object.keys(TOD_LABEL).map(k=>{const x=tod[vehicle+':'+k];if(!x||!x.n)return '';const p=Math.round((x.r-1)*100);
     return `<div class="li">${lab('clock','#5856d6',TOD_LABEL[k])}<span>${x.n<2?'aprendiendo…':(p>0?'+':'')+p+'% · '+x.n+' viajes'}</span></div>`}).join('');
   $('learnBox').innerHTML=`<div class="li">${lab('bike','#1fb855','En ciclovía')}<span>${f('cy')}</span></div><div class="li">${lab('road','#ff8000','En pista')}<span>${f('st')}</span></div><div class="li">${lab('walk','#af52de','A pie con la bici')}<span>${f('walk')}</span></div><div class="li">${lab('light','#ff3b30','Espera promedio en semáforo')}<span>${w?Math.round(w)+' s':'aprendiendo…'}</span></div>`+
+    habitRows()+
     (known?`<div class="li">${lab('light','#ff3b30','Semáforos que ya conoce')}<span>${known}</span></div>`:'')+todRows+
     (()=>{const v=Object.values(calles),k=v.filter(c=>c[0]>0).length,x=v.filter(c=>c[0]===0&&c[1]>=0.9).length,g=gustoT();return (k?`<div class="li">${lab('spark','#5856d6','Calles que ya manejas')}<span>${fmt(k*45)}</span></div>`:'')+(x?`<div class="li">${lab('uturn','#8e8e93','Calles que sueles esquivar')}<span>${fmt(x*45)}</span></div>`:'')+(Math.abs(g-1)>0.1?`<div class="li">${lab('scale','#0a84ff','Tu gusto')}<span>${g>1?'prefieres llegar antes':'prefieres más ciclovía'}</span></div>`:'')})()+
     (zoneCount()?`<div class="li">${lab('map','#30b0c7','Zonas donde conoce tu velocidad real')}<span>${zoneCount()}</span></div>`:'')+
@@ -1157,8 +1260,10 @@ function renderSettings(){
     (vehicle==='scooter'&&battWhkm(scoNow())?`<div class="li">${lab('bolt','#ffb800','Consumo real '+esc(scoNow().name.replace(/\s*\(.*\)/,'')))}<span>${battWhkm(scoNow()).toFixed(1).replace('.',',')} Wh/km · ${Math.round(batt[scoId].km)} km</span></div>`:'')+
     `<div class="li">${lab('chart','#8e8e93','Total '+(vehicle==='scooter'?'en scooter':'en bici'))}<span>${mine.length} viajes · ${km.toFixed(1).replace('.',',')} km</span></div>`;
   renderRecent();
+  $('autoRecState').classList.toggle('on',autoRec);$('bAutoRec').setAttribute('aria-checked',autoRec);
   $('hist').innerHTML=trips.length?trips.slice(0,8).map(t=>`<div class="li"><span>${esc(t.to)}</span><span>${fmtDur(t.time)} · ${(t.dist/1000).toFixed(1)} km</span></div>`).join(''):'<div class="li"><span style="color:var(--ink2)">Aún no hay viajes. Se guardan al terminar cada navegación.</span></div>';
 }
+$('bAutoRec').onclick=()=>{autoRec=!autoRec;store.set('autoRec',autoRec);mv=null;renderSettings()};
 $('spd').onclick=e=>{const v=e.target.dataset.spd;if(!v)return;speedSel=v;store.set('speedSel',v);renderSettings();if(routes.length)renderRoutes()};
 $('learnBox').addEventListener('click',e=>{if(!e.target.closest('#bCharged'))return;battRead(100);renderSettings();if(routes.length)renderRoutes();toast('Batería al 100%: desde aquí la voy descontando con cada viaje',3000,'plug')});
 function renderPrio(){$('prio').innerHTML=Object.entries(PRIO).map(([k,v])=>`<button class="chip${prio===k?' on':''}" data-prio="${k}">${v.l}</button>`).join('')}
@@ -1934,7 +2039,9 @@ function onPos(p){
     if(Date.now()-navSavedAt>10000)navSave();
     navTick();
   }else if(recOn)recTick();
-  else{animateTo([me.lat,me.lon]);if(!from&&to&&!routes.length)plan()}
+  else{animateTo([me.lat,me.lon]);if(!from&&to&&!routes.length)plan();
+    if(!prev||dist([prev.lat,prev.lon],[me.lat,me.lon])>300)renderPredict();
+    autoDetect()}
 }
 startWatch();
 $('bLocate').onclick=()=>{if(NATIVE&&Date.now()-geoAt>5000){geoDenied=false;geoRestart('botón')}if(me){map.flyTo([me.lat,me.lon],Math.max(map.getZoom(),16),{duration:.7})}else{toast('Buscando tu ubicación…');startWatch()}};
@@ -2166,9 +2273,12 @@ function updateTod(start,time,pred){
 
 /* ---------- grabar un viaje sin navegar: graba el GPS y al final reconstruye las calles para aprender ---------- */
 $('bRec').onclick=()=>askBatt(startRec);
-function startRec(){
+function startRec(seed){
   if(navOn||recOn)return;
-  recOn=true;follow=true;rec={start:Date.now(),dist:0,pts:[],veh:vehicle};
+  seed=seed&&seed.p?seed:null;
+  // empezada sola: el viaje cuenta desde donde empezaste a moverte (no desde que la app se dio cuenta)
+  recOn=true;follow=true;rec={start:seed?seed.t:Date.now(),dist:0,pts:seed?[[seed.p[0],seed.p[1],seed.t,10,null]]:[],veh:vehicle,auto:!!seed};
+  renderPredict();
   setGeo('nav');keepAwake();logStart('rec');
   map.closePopup();$('sug').hidden=true;
   $('panel').style.display='none';$('fab').style.display=$('bSet').style.display='none';
@@ -2237,6 +2347,8 @@ async function finishRec(recovered){
   showSummary('Viaje grabado',time,d,r0.veh);
   if(!recovered)logFinish({time:Math.round(time),dist:Math.round(d),puntos:pts.length});
   if(!(d>500&&time>120&&pts.length>=5)){$('sumNote').textContent='Viaje muy corto: no se guardó.';return}
+  // empezada sola y a más de 24 km/h de media: ibas en auto o bus, no se aprende de eso
+  if(r0.auto&&d/time*3.6>24){logEv('auto-descartado',{kmh:+(d/time*3.6).toFixed(1)});$('sumNote').textContent='Ibas muy rápido para bici o scooter (¿auto o bus?): no lo usé para aprender.';return}
   $('sumNote').textContent='Guardado. Revisando por qué calles pasaste para aprender…';
   const A=pts[0],B=pts[pts.length-1];
   const fav=['home','work'].map(k=>favs[k]).find(f=>f&&dist([f.lat,f.lon],[B[0],B[1]])<200);
@@ -2680,6 +2792,7 @@ function renderRecent(){
     const isFav=['home','work'].some(k=>favs[k]&&dist([favs[k].lat,favs[k].lon],[t.tLat,t.tLon])<150);
     if(!isFav)list.push(t);if(list.length>=5)break}
   $('recent').innerHTML=list.length?'<p class="label">Recientes</p><div class="recs">'+list.map((t,i)=>`<button class="rc" data-rc="${i}"><i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></i><span><b>${esc(t.to)}</b><small>${Math.max(1,Math.round(t.time/60))} min · ${(t.dist/1000).toFixed(1).replace('.',',')} km</small></span></button>`).join('')+'</div>':'';
+  renderPredict();
   $('recent').onclick=e=>{const b=e.target.closest('[data-rc]');if(!b)return;const t=list[+b.dataset.rc];setTo({name:t.to,lat:t.tLat,lon:t.tLon})};
 }
 

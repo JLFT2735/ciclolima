@@ -481,8 +481,68 @@ async function fotosT(browser) {
   } finally { FOT.json = null; OVP.elements = []; srv.close(); }
 }
 
+// app inteligente: sugiere a dónde vas por tu historial, graba sola al detectar que vas en bici, y muestra tus costumbres
+async function smart(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.route(/capacitor\.js$/, r => r.fulfill({ contentType: 'application/javascript', body: '' }));
+  await mockNet(page);
+  await page.clock.install({ time: new Date('2026-12-15T08:05:00-05:00') });   // martes 8:05
+  const WORK = [-12.0921, -77.0243];
+  const seedTrips = ['2026-12-14', '2026-12-11', '2026-12-10', '2026-12-09'].map(d => ({ to: 'Huawei · Torre Begonias 415', time: 1920, dist: 7400, date: +new Date(d + 'T08:42:00-05:00'), veh: 'bike', label: 'Grabado sin navegar', fLat: HOME[0], fLon: HOME[1], tLat: WORK[0], tLon: WORK[1] }));
+  await page.addInitScript(tr => {
+    const log = window.__log = { spoken: [], watchers: [] }; const prefs = { trips: tr };
+    const px = o => new Proxy(o, { get: (t, k) => k in t ? t[k] : k === 'then' ? undefined : async () => ({ files: [], keys: [], voices: [], remove() {} }) });
+    const plugins = { Preferences: { keys: async () => ({ keys: Object.keys(prefs) }), get: async ({ key }) => ({ value: prefs[key] ?? null }), set: async ({ key, value }) => { prefs[key] = value; } },
+      Share: px({}), Filesystem: px({}), Voz: px({ speak: async o => { log.spoken.push(o.text); } }),
+      BackgroundGeolocation: { addWatcher: async (opt, cb) => { log.watchers.push({ opt }); window.__geoCb = cb; return 'w' + log.watchers.length; }, removeWatcher: async () => {} } };
+    window.Capacitor = { isNativePlatform: () => true, registerPlugin: n => plugins[n] };
+  }, JSON.stringify(seedTrips));
+  const send = (p, spd = 5) => page.evaluate(([la, lo, s]) => window.__geoCb({ latitude: la, longitude: lo, accuracy: 6, speed: s, bearing: null, time: Date.now() }), [p[0], p[1], spd]);
+  await page.goto('file:///' + REPO + '/www/index.html'); await page.clock.runFor(1500);
+  await send(HOME, 0); await page.clock.runFor(500);
+  const card = async () => (await page.locator('#predict').isVisible()) ? (await page.locator('#predict').innerText()).replace(/\s+/g, ' ') : '(oculta)';
+  const c1 = await card();
+  ok('sugerencia: a las 8 desde Casa propone ir al Trabajo', /¿Vas a Trabajo\?/.test(c1) && /Sueles ir a esta hora/.test(c1), c1);
+  ok('sugerencia: con tu tiempo real (32 min) y la hora de llegada', /~32 min · llegas/.test(c1), c1);
+  await page.click('#prGo'); await page.waitForSelector('#bGo', { timeout: 10000 });
+  ok('sugerencia: al tocarla arma la ruta al Trabajo', /Huawei/.test(await page.inputValue('#to')) && !(await page.locator('#predict').isVisible()));
+  await page.click('[data-clr="to"]'); await page.clock.runFor(300);
+  ok('sugerencia: vuelve al borrar el destino', /Trabajo/.test(await card()));
+  // de noche desde el Trabajo, sin historial de vuelta: propone Casa por costumbre
+  // (se prueba la función directamente para no mover el reloj)
+  const night = await page.evaluate(() => { const p = predictDest(new Date('2026-12-15T19:10:00-05:00').getTime(), [-12.0921, -77.0243]); return p && p.short; });
+  ok('sugerencia: de noche desde el Trabajo propone Casa', night === 'Casa', String(night));
+  const sat = await page.evaluate(() => { const p = predictDest(new Date('2026-12-19T08:05:00-05:00').getTime(), [-12.0900, -77.0860]); return p ? p.short : null; });
+  ok('sugerencia: un sábado sin costumbre no inventa', sat === null, String(sat));
+  // auto o bus (más de 40 km/h): no graba
+  for (let i = 0; i < 8; i++) { await page.clock.runFor(4000); await send(PTS[i * 3], 14); }
+  ok('detección: en auto o bus no empieza a grabar', !(await page.locator('#ntop').isVisible()));
+  await send(PTS[0], 0); await page.clock.runFor(2000);
+  // vas en bici: a los ~40 s empieza a grabar sola
+  let started = -1;
+  for (let i = 1; i < PTS.length; i++) { await page.clock.runFor(8000); await send(PTS[i]); if (started < 0 && await page.locator('#ntop').isVisible()) started = i; }
+  ok('detección: en bici empieza a grabar sola', started > 0 && started <= 8 && /Grabando/.test(await page.locator('#nDist').innerText()), 'punto ' + started);
+  ok('detección: cuenta desde que empezaste a moverte', /2,\d km/.test(await page.locator('#nSub').innerText()), await page.locator('#nSub').innerText());
+  await page.evaluate(() => document.getElementById('bEnd').click()); await page.clock.runFor(1500);
+  await page.waitForFunction(() => /Guardado|no lo usé/.test(document.getElementById('sumNote').textContent), null, { timeout: 10000 });
+  const tr = await page.evaluate(() => JSON.parse(localStorage.getItem('trips'))[0]);
+  ok('detección: guarda el viaje grabado solo', tr && tr.label === 'Grabado sin navegar' && tr.dist > 2000, JSON.stringify(tr).slice(0, 160));
+  await page.click('#sumOk').catch(() => {});
+  await setPg(page, 'learn');
+  const lb = (await page.locator('#learnBox').innerText()).replace(/\s+/g, ' ');
+  ok('costumbres: a qué hora sales y cuánto tardas al Trabajo', /Ida al trabajo sales ~8:10 · 32 min \(mejor 32\)/.test(lb), lb.slice(0, 220));
+  ok('costumbres: viajes de los últimos 7 días', /Últimos 7 días 5 viajes/.test(lb), lb.slice(0, 300));
+  await page.click('#bAutoRec'); await closeSet(page);
+  ok('detección: se puede apagar', (await page.evaluate(() => localStorage.getItem('autoRec'))) === 'false');
+  ok('inteligente: sin errores de JavaScript', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge' });
+  try { await smart(browser); } catch (e) { ok('prueba inteligente terminó sin excepción', false, e.message); }
   try { await native(browser); } catch (e) { ok('prueba app terminó sin excepción', false, e.message); }
   try { await web(browser); } catch (e) { ok('prueba web terminó sin excepción', false, e.message); }
   try { taste(); } catch (e) { ok('prueba de gusto terminó sin excepción', false, e.message); }

@@ -187,3 +187,9 @@ Estas notas estaban en la memoria local de Claude Code. En la otra laptop no exi
 - La grabación no se terminaba al llegar: el viaje del 11-dic 08:20 sumó 7,5 min quieto en el trabajo. Ahora se corta el final quieto (más de 1 min) y termina sola tras 4 min quieto cerca de Casa/Trabajo (15 min en otro lugar). Se descartan saltos de GPS imposibles (más de 50 km/h).
 - Mapa base: OpenFreeMap vectorial (MapLibre GL) con estilo claro y oscuro; si falla, vuelve a OSM en gris. CARTO se descartó porque pide clave. La capa de ciclovías ahora es verde suave.
 - Íconos SVG de línea al estilo SF Symbols en lugar de emojis (búsqueda, ajustes, rutas, chips, carteles, avisos); pines y flecha de posición nuevos; ruta con sombra y borde blanco.
+
+## p) App más inteligente con tus datos (15-dic-2026)
+- La app ya aprendía mucho (velocidad por tipo de calle, semáforos, hora del día, calles, ruta habitual, batería), pero casi no se notaba. Ahora lo usa por adelantado:
+- **Sugerencia al abrir**: "¿Vas a Trabajo? Sueles ir a esta hora · ~32 min · llegas 8:37". Cada viaje guardado vota por su destino según la hora, el tipo de día, desde dónde saliste y lo reciente que es. Sin historial: de lunes a viernes, en la mañana de Casa al Trabajo y en la tarde de vuelta. El tiempo es la mediana de tus viajes reales a esa hora.
+- **Graba sola**: con la app abierta, si vas a 9–40 km/h unos 40 s y te alejaste 150 m, empieza a grabar (cuenta desde que empezaste a moverte). Si la media pasa de 24 km/h (auto o bus), no se usa para aprender. Se apaga en Ajustes → Lo que aprendió.
+- **Tus costumbres** en Lo que aprendió: a qué hora sales y cuánto tardas en la ida y la vuelta, tu mejor tiempo, si vas más rápido que antes y los km de los últimos 7 días.
