@@ -194,6 +194,17 @@ body.osmbase .basemap{filter:grayscale(1) brightness(1.04) contrast(.92)}
 .fav small{font-size:13px;font-weight:500}
 /* grabar: fila con ícono, texto y flecha */
 .rec{flex-direction:row;align-items:center;gap:12px;padding:12px 12px 12px 14px}
+#listen{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);z-index:1300;display:flex;align-items:center;gap:10px;max-width:min(92vw,420px);padding:11px 16px;border-radius:999px;font-size:16px;font-weight:600;color:var(--ink);animation:prIn .2s ease-out}
+#listen[hidden]{display:none}
+#listen #listenT{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#listen .lw{display:flex;gap:3px;align-items:center;height:18px;flex:none}
+#listen .lw i{width:4px;height:8px;border-radius:2px;background:#ff2d55;animation:lw 0.9s ease-in-out infinite}
+#listen .lw i:nth-child(2){animation-delay:.15s}#listen .lw i:nth-child(3){animation-delay:.3s}
+@keyframes lw{0%,100%{height:6px}50%{height:18px}}
+body.oyendo #bMic,body.oyendo #bMicHome{color:#fff;background:#ff2d55}
+#bMic{color:#ff2d55}
+.tip.ai{border:1px solid rgba(88,86,214,.25);background:linear-gradient(135deg,rgba(88,86,214,.08),rgba(255,45,85,.06)),var(--solid)}
+#sug li.hint{cursor:default;opacity:.9}
 #predict{position:relative;margin-bottom:12px;animation:prIn .35s ease-out}
 @keyframes prIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 #predict .pr{width:100%;border:0;border-radius:14px;background:var(--solid);padding:12px 44px 12px 12px;display:flex;align-items:center;gap:12px;text-align:left;color:var(--ink);font:inherit;box-shadow:0 1px 0 rgba(0,0,0,.04)}
@@ -403,6 +414,7 @@ input[type=number]{-moz-appearance:textfield}
 <div id="fab" class="glass">
   <button id="bLocate" aria-label="Mi ubicación"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.2 2.3L12.5 20z"/></svg></button>
   <button id="bTheme" aria-label="Capa de ciclovías" title="Mostrar/ocultar ciclovías"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16l4-8h5l3 8M10 8l4 8M9 5h3"/></svg></button>
+  <button id="bMicHome" aria-label="Hablarle a CicloLima" data-ic="mic" data-s="21"></button>
 </div>
 
 <div id="ntop" role="status" aria-live="polite">
@@ -416,6 +428,8 @@ input[type=number]{-moz-appearance:textfield}
 <button id="bRecenter" class="glass">Recentrar</button>
 <button id="bRot" class="glass nfab" aria-label="Girar el mapa con tu rumbo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 5.5l2.6 6.5H9.4z" fill="#ff3b30" stroke="none"/><path d="M12 18.5 9.4 12h5.2z" fill="currentColor" stroke="none"/></svg></button>
 <button id="bMark" class="glass nfab" aria-label="Marcar un problema aquí"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4.5h11l-2 4 2 4H5" fill="#ff3b30" stroke="#ff3b30"/></svg></button>
+<button id="bMic" class="glass nfab" aria-label="Hablarle a CicloLima" data-ic="mic" data-s="24"></button>
+<div id="listen" class="glass" hidden><span class="lw"><i></i><i></i><i></i></span><span id="listenT">Te escucho…</span></div>
 <div id="nSpeed" class="glass" aria-label="Velocidad"><b>0</b><small>km/h</small></div>
 <div id="nbot" class="glass">
   <div class="eta"><div id="nEta">—</div><div id="nSub">—</div></div>
@@ -465,6 +479,12 @@ input[type=number]{-moz-appearance:textfield}
         <button class="li nav" data-go="voz"><span class="sic" style="background:#ff2d55"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#fff"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></span><span class="lt">Voz y sonido</span><span class="det" id="det-voz"></span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="li nav" data-go="veh"><span class="sic" style="background:#34c759"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16l4-8h5l3 8M10 8l4 8M9 5h3"/></svg></span><span class="lt">Vehículo y rutas</span><span class="det" id="det-veh"></span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
+      <p class="label">Asistente de voz</p>
+      <div class="group list">
+        <div class="li"><span class="lab"><i class="sq" style="background:#5856d6" data-ic="spark" data-s="14"></i><span>Apple Intelligence</span></span><span id="iaState" class="det"></span></div>
+        <button class="li" id="bDev" role="switch"><span>Modo desarrollador: entrenar el mapa con la voz</span><span class="tg" id="devState"></span></button>
+      </div>
+      <p class="muted" style="margin:0 6px 12px">Toca el micrófono y habla: «¿cuánto me falta?», «llévame a casa», «busca un café en el camino», «silencio», «repite», «termina el viaje». En modo desarrollador: «aquí hay ciclovía», «aquí no hay ciclovía», «aquí hay semáforo», «aquí no hay semáforo». Todo se procesa dentro de tu iPhone.</p>
       <p class="label">Tus datos</p>
       <div class="group list">
         <button class="li nav" data-go="viajes"><span class="sic" style="background:#ff9500"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><span class="lt">Mis viajes</span><span class="det" id="det-viajes"></span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -587,6 +607,7 @@ input[type=number]{-moz-appearance:textfield}
   </div>
   <p class="muted" id="sumNote"></p>
   <div class="tip" id="sumTip" hidden></div>
+  <div class="tip ai" id="sumAI" hidden></div>
   <div id="battBox" hidden>
     <p class="muted" style="margin:0 0 6px">Batería del scooter (opcional: así aprendo cuánto gasta de verdad)</p>
     <div class="batt"><label>Al salir<br><input id="battA" type="number" inputmode="numeric" min="1" max="100" placeholder="—"> %</label><label>Al llegar<br><input id="battB" type="number" inputmode="numeric" min="0" max="100" placeholder="—"> %</label></div>
@@ -651,6 +672,7 @@ const IC={
   walk:'M13.5 5.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM10 21l2.2-6.2 2.8 2.7V21M8 12l2.5-4.5 3.2.4 2 3.6 2.5 1M10.5 7.5 8.5 13',
   road:'M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3',
   light:'M8.5 2.5h7A1.5 1.5 0 0 1 17 4v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19V4a1.5 1.5 0 0 1 1.5-1.5zM10.4 7a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0M10.4 11.5a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0M10.4 16a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0',
+  mic:'M12 3a3 3 0 0 1 3 3v5.5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M8.5 21h7',
   spark:'M11 3l1.7 4.6L17.5 9.3l-4.8 1.7L11 15.5l-1.7-4.5L4.5 9.3l4.8-1.7zM18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z',
   uturn:'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   compass:'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM15.5 8.5l-2 5-5 2 2-5z',
@@ -828,9 +850,10 @@ const R=6371000,rad=x=>x*Math.PI/180,deg=x=>x*180/Math.PI;
 function dist(a,b){const dl=rad(b[0]-a[0]),dn=rad(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 const ICON={amenity:'fork',shop:'bag',tourism:'pin',leisure:'tree',highway:'road',building:'building',office:'building',place:'house',railway:'train',public_transport:'train',healthcare:'health',education:'school'};
 // colores por tipo de lugar, como en la búsqueda de Apple Maps
-const ICC={fork:'#ff9500',bag:'#ffb800',pin:'#ff3b30',tree:'#34c759',road:'#8e8e93',building:'#5e6a7d',house:'#0a84ff',train:'#5856d6',health:'#ff2d55',school:'#a2845e',work:'#9a6436',star:'#ffb800',loc:'#0a84ff',map:'#30b0c7',hourglass:'#8e8e93'};
+const ICC={fork:'#ff9500',bag:'#ffb800',pin:'#ff3b30',tree:'#34c759',road:'#8e8e93',building:'#5e6a7d',house:'#0a84ff',spark:'#5856d6',train:'#5856d6',health:'#ff2d55',school:'#a2845e',work:'#9a6436',star:'#ffb800',loc:'#0a84ff',map:'#30b0c7',hourglass:'#8e8e93'};
 const sugIc=n=>`<span class="ic" style="background:${ICC[n]||'#ff3b30'}">${ic(IC[n]?n:'pin',15)}</span>`;
-const biasPoint=()=>me?[me.lat,me.lon]:[map.getCenter().lat,map.getCenter().lng];
+let biasOverride=null;
+const biasPoint=()=>biasOverride?biasOverride:me?[me.lat,me.lon]:[map.getCenter().lat,map.getCenter().lng];
 async function arcgis(q){
   const [la,lo]=biasPoint();
   const r=await fetch(`https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&forStorage=false&countryCode=PER&maxLocations=8&outFields=Addr_type,PlaceName,Place_addr,StAddr,City,Nbrhd&location=${lo},${la}&searchExtent=${BBOX.w},${BBOX.s},${BBOX.e},${BBOX.n}&SingleLine=${encodeURIComponent(q)}`);
@@ -871,21 +894,46 @@ function showQuick(){
   frequentPlaces().forEach(p=>items.push({...p,ic:'star',sub:`Frecuente · ${p.n} viajes`}));
   renderSug(items,'Toca el mapa para elegir un punto exacto');
 }
-function renderSug(items,foot){
+function renderSug(items,foot,hint){
   const list=$('sug');list.innerHTML='';
+  if(hint){const li=document.createElement('li');li.className='hint';li.innerHTML=sugIc('spark')+'<small>'+esc(hint)+'</small>';list.appendChild(li)}
   items.forEach(it=>{const li=document.createElement('li');li.innerHTML=`${sugIc(it.ic)}<span><span>${esc(it.name)}</span>${it.sub?`<small>${esc(it.sub)}</small>`:''}</span>`;li.onclick=()=>onPick(it);list.appendChild(li)});
   if(foot){const li=document.createElement('li');li.innerHTML=`${sugIc('map')}<small>${esc(foot)}</small>`;li.onclick=()=>{list.hidden=true;document.activeElement.blur();setSheet(0)};list.appendChild(li)}
   list.hidden=false;
 }
 async function search(q){
   const seq=++sSeq;renderSug([{name:'Buscando…',ic:'hourglass'}]);
-  const [g,a,b]=await Promise.allSettled([arcgis(q),photon(q),nominatim(q)]);
+  // con Apple Intelligence: «un café en el camino al trabajo» → busca «café» cerca de tu ruta
+  let qq=q,near=null,hint='';
+  if(iaState.ok&&naturalQ(q)){
+    const j=iaJSON(await ia(SEARCH_INSTR,q,8000));if(seq!==sSeq)return;
+    if(j&&j.buscar&&String(j.buscar).trim()){qq=String(j.buscar).trim().slice(0,60);near=NEAR_TXT[j.cerca]?j.cerca:null;hint='Busco «'+qq+'»'+(near?' '+NEAR_TXT[near]:'');logEv('busqueda-ia',{q,qq,near})}
+  }
+  const all=await findPlaces(qq,near);
   if(seq!==sSeq)return;
-  const G=g.value||[],P=a.value||[],N=b.value||[],hasNum=/\d/.test(q);
+  renderSug(all.slice(0,10),all.length?'¿No está? Toca el mapa en el lugar exacto':'Sin resultados. Toca el mapa en el lugar exacto',hint);
+}
+const NEAR_TXT={ruta:'cerca de tu ruta',casa:'cerca de tu casa',trabajo:'cerca de tu trabajo',aqui:'cerca de ti'};
+const naturalQ=q=>!/\d/.test(q)&&(/ (cerca|camino|ruta|algun|alguna|donde|quiero|necesito|busco|por aqui) /.test(' '+plain(q)+' ')||q.trim().split(/\s+/).length>=4);
+function nearPoint(near){
+  const R=route||routes[sel];
+  if(near==='casa'&&favs.home)return[favs.home.lat,favs.home.lon];
+  if(near==='trabajo'&&favs.work)return[favs.work.lat,favs.work.lon];
+  if(near==='ruta'&&R&&R.pts)return R.pts[Math.floor(R.pts.length/2)];
+  if((near==='aqui'||near==='ruta')&&me)return[me.lat,me.lon];
+  return null;
+}
+async function findPlaces(q,near){
+  const bp=nearPoint(near);biasOverride=bp;let res;
+  try{res=await Promise.allSettled([arcgis(q),photon(q),nominatim(q)])}finally{biasOverride=null}
+  const [g,a,b]=res,G=g.value||[],P=a.value||[],N=b.value||[],hasNum=/\d/.test(q);
   let all=hasNum?[...G.filter(x=>x.exact),...G.filter(x=>!x.exact),...N,...P]:[...P,...G,...N];
   if(hasNum&&G.some(x=>x.exact))all=all.filter(x=>x.exact||x.ic!=='road');
   all=dedupe(all);const seen={};all=all.filter(x=>{const k=x.name.toLowerCase();seen[k]=(seen[k]||0)+1;return seen[k]<=2});
-  renderSug(all.slice(0,10),all.length?'¿No está? Toca el mapa en el lugar exacto':'Sin resultados. Toca el mapa en el lugar exacto');
+  const R=route||routes[sel];
+  if(near==='ruta'&&R&&R.pts){const pts=R.pts.filter((_,i)=>i%4===0);for(const x of all){x.dr=Math.min(...pts.map(p=>dist(p,[x.lat,x.lon])));x.sub='a '+fmt(x.dr)+' de tu ruta'+(x.sub?' · '+x.sub:'')}all.sort((p,q)=>p.dr-q.dr)}
+  else if(bp&&!hasNum){for(const x of all)x.dr=dist(bp,[x.lat,x.lon]);all.sort((p,q)=>p.dr-q.dr)}
+  return all;
 }
 document.querySelectorAll('[data-clr]').forEach(b=>b.onclick=()=>{if(b.dataset.clr==='from')clearFrom();else{to=null;$('to').value='';toMarker.remove();clearRoutes();renderPredict()}});
 function clearFrom(){from=null;$('from').value='';fromMarker.remove();plan()}
@@ -1227,7 +1275,7 @@ function autoDetect(){
   mv.n++;
   const d=dist(mv.p,[me.lat,me.lon]),dt=(t-mv.t)/1000;
   if(dt>=40&&d>=150&&mv.n>=4&&d/dt<11){
-    const seed=mv;mv=null;startRec(seed);logEv('auto-grabar',{m:Math.round(d),s:Math.round(dt)});toast('Vas en camino: grabo el viaje para aprender',3500,'spark');
+    const seed=mv;mv=null;startRec(seed);logEv('auto-grabar',{m:Math.round(d),s:Math.round(dt)});say('Vas en camino. Grabo tu viaje para aprender. Toca el micrófono si necesitas algo.');toast('Vas en camino: grabo el viaje para aprender',3500,'spark');
   }
 }
 function learnedSpeed(){const t=trips.filter(x=>x.dist>1000&&x.time>180).slice(0,10);if(t.length<2)return null;return t.reduce((s,x)=>s+x.dist,0)/t.reduce((s,x)=>s+x.time,0)*3.6}
@@ -1260,6 +1308,7 @@ function renderSettings(){
     (vehicle==='scooter'&&battWhkm(scoNow())?`<div class="li">${lab('bolt','#ffb800','Consumo real '+esc(scoNow().name.replace(/\s*\(.*\)/,'')))}<span>${battWhkm(scoNow()).toFixed(1).replace('.',',')} Wh/km · ${Math.round(batt[scoId].km)} km</span></div>`:'')+
     `<div class="li">${lab('chart','#8e8e93','Total '+(vehicle==='scooter'?'en scooter':'en bici'))}<span>${mine.length} viajes · ${km.toFixed(1).replace('.',',')} km</span></div>`;
   renderRecent();
+  renderIa();
   $('autoRecState').classList.toggle('on',autoRec);$('bAutoRec').setAttribute('aria-checked',autoRec);
   $('hist').innerHTML=trips.length?trips.slice(0,8).map(t=>`<div class="li"><span>${esc(t.to)}</span><span>${fmtDur(t.time)} · ${(t.dist/1000).toFixed(1)} km</span></div>`).join(''):'<div class="li"><span style="color:var(--ink2)">Aún no hay viajes. Se guardan al terminar cada navegación.</span></div>';
 }
@@ -1509,7 +1558,7 @@ $('lane').onclick=()=>{
   say(fix.t==='cy'?'Anotado: aquí sí hay ciclovía. Toca otra vez donde termine.':'Anotado: aquí no hay ciclovía. Toca otra vez donde empiece.',{force:true,urgent:true});
   fixTick(n.brg);navTick();
 };
-function refineRoute(r){return markFotos(applyMapa(refineOsm(r)))}
+function refineRoute(r){return applySems(markFotos(applyMapa(refineOsm(r))))}
 function refineOsm(r){
   if(!r||!r.pts||r.pts.length<2||!getIdx().size)return r;
   const P=r.pts,C=r.cum,have=i=>!!cellGet(Math.floor(P[i][0]/CELL)+','+Math.floor(P[i][1]/CELL));
@@ -1829,10 +1878,10 @@ function unlockAudio(){
   if('speechSynthesis' in window&&!audioUnlocked){try{const u=new SpeechSynthesisUtterance(' ');u.volume=.01;u.lang='es-ES';speechSynthesis.speak(u);audioUnlocked=true}catch(e){}}
 }
 const stopKeepAudio=()=>{try{keepAudio&&keepAudio.pause()}catch(e){}};
-let sayTimer=null,vq=[],vBusy=false,lastSpoke=0;
+let sayTimer=null,vq=[],vBusy=false,lastSpoke=0;var lastSaid='';
 function say(t,{urgent=false,force=false}={}){
   if(muted&&!force)return;
-  t=speakable(t);lastSpoke=Date.now();logEv('voz',t);
+  t=speakable(t);lastSpoke=Date.now();lastSaid=t;logEv('voz',t);
   if(NATIVE){
     if(urgent){vq=[];if(vBusy)Voz.stop().catch(()=>{})}
     vq.push({t,ts:Date.now()});pumpVoice();return;
@@ -2038,7 +2087,7 @@ function onPos(p){
     if(trip&&trip.resumed&&!trip.gapOk){trip.gapOk=1;const k=trip.path.length,l=trip.path[k-2]||trip.path[k-1];if(l){const g=dist([l[0],l[1]],[me.lat,me.lon]);if(g<3000)trip.dist+=g}}
     if(Date.now()-navSavedAt>10000)navSave();
     navTick();
-  }else if(recOn)recTick();
+  }else if(recOn){recTick();fixTick(heading||0)}
   else{animateTo([me.lat,me.lon]);if(!from&&to&&!routes.length)plan();
     if(!prev||dist([prev.lat,prev.lon],[me.lat,me.lon])>300)renderPredict();
     autoDetect()}
@@ -2065,11 +2114,11 @@ document.addEventListener('visibilitychange',()=>logEv(document.visibilityState=
 function layoutNav(){
   const top=$('ntop').getBoundingClientRect();$('lane').style.top=(top.bottom+8)+'px';
   $('bRecenter').style.top=(top.bottom+8)+'px';
-  $('bRot').style.top=(top.bottom+8)+'px';$('bMark').style.top=(top.bottom+62)+'px';
+  $('bRot').style.top=(top.bottom+8)+'px';$('bMark').style.top=(top.bottom+62)+'px';$('bMic').style.top=(top.bottom+116)+'px';
   $('nSpeed').style.bottom=(innerHeight-$('nbot').getBoundingClientRect().top+10)+'px';
 }
 function navUi(on){
-  ['bRot','bMark','nSpeed'].forEach(id=>$(id).style.display=on?'grid':'none');
+  ['bRot','bMark','bMic','nSpeed'].forEach(id=>$(id).style.display=on?'grid':'none');
   if(!on)delete $('ntop').dataset.lane;
   if(on){rotEnter();startCompass()}else{rotExit();stopCompass()}
 }
@@ -2186,6 +2235,7 @@ function finishNav(arrived){
     }
     logFinish({arrived,time:Math.round(time),dist:Math.round(d),saved:save,rerouted:T.rerouted,pred:Math.round(T.pred)});
     if(save&&arrived&&pa.length>=5)tripInsight([pa[0][0],pa[0][1]],end,time,T.start,pa,vehicle);
+    if(save)tripComment({time,d,start:T.start,f:T.f,t:end,pts:pa,veh:vehicle,to:T.to,end:trips[0].date});
     trip=null;
   }else logFinish({arrived});
   if(route){doneLine.setLatLngs([]);drawRoutes(true)}
@@ -2200,7 +2250,7 @@ function showSummary(title,time,d,veh){
   }
   $('sumTitle').textContent=title;$('sumTime').textContent=fmtDur(time);$('sumDist').textContent=(d/1000).toFixed(1).replace('.',',')+' km';
   $('sumSpd').textContent=time>30&&d>50?(d/time*3.6).toFixed(1).replace('.',','):'—';
-  $('sumTip').hidden=true;$('sumTip').innerHTML='';
+  $('sumTip').hidden=true;$('sumTip').innerHTML='';$('sumAI').hidden=true;$('sumAI').innerHTML='';
   $('battBox').hidden=!(veh==='scooter'&&d>300);$('battA').value='';$('battB').value='';
   $('battA').placeholder=lastSum.b0?'≈'+Math.round(lastSum.b0.pct):'—';$('battB').placeholder=lastSum.b1?'≈'+Math.round(lastSum.b1.pct):'—';
   $('sumSheet').style.display='flex';
@@ -2333,7 +2383,7 @@ function recAuto(){
 async function finishRec(recovered){
   if(!rec)return;
   if(!recovered)liveFinish(false);
-  const r0=rec;recOn=false;rec=null;store.set('recDraft',null);
+  fixStop();const r0=rec;recOn=false;rec=null;store.set('recDraft',null);
   if(!recovered){
     clearInterval(timerId);setGeo('idle');try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null;
     ['ntop','nbot','lane','bRecenter'].forEach(id=>$(id).style.display='none');$('bMute').style.display='';navUi(false);
@@ -2361,6 +2411,7 @@ async function finishRec(recovered){
   saveLearn();autoBackup();renderSettings();if(routes.length)renderRoutes();
   $('sumNote').textContent='Guardado. '+note+(recovered?' (La app se había cerrado durante la grabación; recuperé el viaje hasta el último punto.)':' El registro del viaje quedó en Ajustes → Registro de viajes.');
   if(!recovered)tripInsight([A[0],A[1]],[B[0],B[1]],time,r0.start,pts,r0.veh,out.r);
+  if(!recovered)tripComment({time,d,start:r0.start,f:[A[0],A[1]],t:[B[0],B[1]],pts,veh:r0.veh,to:name,end});
 }
 // BRouter rehace tu camino pasando por puntos de tu recorrido; luego se "reproduce" el viaje con el mismo
 // aprendizaje de la navegación (velocidad por tipo de tramo y por zona, espera en cada semáforo, hora del día)
@@ -2622,7 +2673,7 @@ function navTick(){
 }
 
 /* ---------- copia de seguridad de lo aprendido ---------- */
-const BACKUP_KEYS=['mapa','calles','gusto','favs','trips','learn','sigs','tod','picks','tracks','zones','batt','battReads','odo','prio','rotOn','speedSel','vehicle','scoId','voiceCfg','showCyc','musicMode'];
+const BACKUP_KEYS=['mapa','semMio','devMode','autoRec','calles','gusto','favs','trips','learn','sigs','tod','picks','tracks','zones','batt','battReads','odo','prio','rotOn','speedSel','vehicle','scoId','voiceCfg','showCyc','musicMode'];
 
 /* ---------- registro detallado de cada viaje (para revisar fallas y mejorar la app) ----------
    GPS segundo a segundo (precisión, velocidad, rumbo, altura), brújula, ruta y tramos, lo que dijo la voz,
@@ -2783,6 +2834,199 @@ if(NATIVE){
 }
 
 /* ---------- ProBike ---------- */
+
+/* ---------- asistente de voz + Apple Intelligence ----------
+   Tocas el micrófono y hablas. Lo que dices se convierte en texto dentro del iPhone (Escucha.swift).
+   Primero se prueban las frases fijas (rápidas y siempre iguales); si no calza ninguna, el modelo de Apple Intelligence
+   (también dentro del iPhone, sin internet) decide qué quisiste decir. El modo desarrollador agrega
+   «aquí hay ciclovía», «aquí no hay ciclovía», «aquí hay semáforo» y «aquí no hay semáforo» para entrenar el mapa. */
+var iaState={ok:false,why:NATIVE?'revisando…':'solo en la app del iPhone'};
+let devMode=store.get('devMode',false),listening=false,micL=null,startWhenReady=false;
+var semMio=store.get('semMio',{});
+const plain=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[¿?¡!.,;:"]/g,' ').replace(/\s+/g,' ').trim();
+async function iaCheck(){
+  if(NATIVE)try{const r=await Voz.aiStatus();iaState={ok:!!(r&&r.ok===true),why:(r&&r.why)||''}}catch(e){iaState={ok:false,why:'actualiza la app'}}
+  renderIa();
+}
+const iaWhy=w=>/deviceNotEligible/.test(w)?'este iPhone no es compatible':/appleIntelligenceNotEnabled/.test(w)?'actívala en Ajustes → Apple Intelligence y Siri':/modelNotReady/.test(w)?'el modelo aún se está descargando':w||'no disponible';
+function renderIa(){
+  try{   // renderSettings la llama antes de que exista este bloque: entonces no hace nada
+    $('iaState').textContent=iaState.ok?'Lista, en tu iPhone':iaWhy(iaState.why);
+    $('devState').classList.toggle('on',devMode);$('bDev').setAttribute('aria-checked',devMode);
+  }catch(e){}
+}
+$('bDev').onclick=()=>{devMode=!devMode;store.set('devMode',devMode);renderIa();toast(devMode?'Modo desarrollador: toca el micrófono y di «aquí hay ciclovía» o «aquí hay semáforo»':'Modo desarrollador apagado',3500,'spark')};
+async function ia(instructions,prompt,ms=15000){
+  if(!iaState.ok)return null;
+  const t0=Date.now();
+  try{const r=await Promise.race([Voz.ai({instructions,prompt}),new Promise((_,j)=>setTimeout(()=>j(new Error('tardó mucho')),ms))]);logEv('ia',{ms:Date.now()-t0});return (r&&r.text)||null}
+  catch(e){logEv('ia-error',String((e&&e.message)||e));return null}
+}
+const iaJSON=t=>{const m=t&&String(t).match(/\{[\s\S]*\}/);if(!m)return null;try{return JSON.parse(m[0])}catch(e){return null}};
+const SEARCH_INSTR='Convierte una búsqueda de lugares en Lima (Perú) en un objeto JSON de una sola línea, sin ningún otro texto: {"buscar":"...","cerca":"..."}. '+
+  '"buscar" = solo el nombre o el tipo de lugar, corto, como se escribiría en un mapa (por ejemplo "café", "taller de bicicletas", "Parque Kennedy"). '+
+  '"cerca" = "ruta" si lo quiere en el camino o en su ruta; "casa" si cerca de su casa; "trabajo" si cerca de su trabajo; "aqui" si cerca de donde está; "" si no lo dice.';
+const cmdInstr=()=>'Eres el asistente de voz de CicloLima, una app para ir en bicicleta por Lima (Perú). Convierte lo que dice el ciclista en UNA acción. '+
+  'Responde solo con un objeto JSON de una sola línea, sin ningún otro texto: {"accion":"...","lugar":"...","respuesta":"..."}. Acciones: '+
+  '"ir" = quiere ir a un lugar ("lugar" = el destino en pocas palabras, por ejemplo "casa", "trabajo", "Larcomar", "un grifo"); '+
+  '"buscar" = quiere ver lugares de un tipo ("lugar" = qué buscar, por ejemplo "café"); '+
+  '"cuanto_falta" = pregunta cuánto le falta o a qué hora llega; "silencio" = quiere que la voz se calle; "voz" = quiere que la voz vuelva; '+
+  '"repetir" = quiere que repitas lo último; "terminar" = quiere terminar el viaje; "grabar" = quiere grabar su viaje; "empezar" = acepta empezar la ruta (sí, vamos, dale); '+
+  (devMode?'"hay_ciclovia", "no_hay_ciclovia", "hay_semaforo", "no_hay_semaforo" = avisa lo que ve en la calle donde está ahora; ':'')+
+  '"pregunta" = cualquier otra pregunta ("respuesta" = respuesta corta y útil en español, máximo 25 palabras, sin inventar datos de su viaje); "nada" = no se entiende.';
+const COMMENT_INSTR='Eres un compañero de ciclismo amable y directo. Con SOLO los datos que te doy, escribe un comentario sobre el viaje en español, tuteando, '+
+  'en 2 frases cortas (máximo 40 palabras en total). Di si fue más rápido o más lento de lo normal y una causa probable según los datos (por ejemplo el tiempo detenido o la hora). '+
+  'No inventes calles, lugares ni números que no estén en los datos. Sin emojis ni comillas.';
+
+// frases fijas: no necesitan Apple Intelligence
+function ruleCmd(raw){
+  const s=' '+plain(raw)+' ';
+  if(/ (aqui|aca) (no hay|ya no hay|termina|se termina|acaba|se acaba) (la |una )?ciclovia | (termina|se termina|acaba|se acaba) la ciclovia /.test(s))return{a:'nocyc'};
+  if(/ (aqui|aca) (si )?(hay|empieza|comienza) (una |la )?ciclovia /.test(s))return{a:'cyc'};
+  if(/ (aqui|aca) no hay (ningun )?semaforo /.test(s))return{a:'nosem'};
+  if(/ (aqui|aca) hay (un )?semaforo /.test(s))return{a:'sem'};
+  if(/ (hasta aqui|listo|ya esta) /.test(s)&&devMode&&fix)return{a:'fixend'};
+  if(/ cuanto (me )?falta| a que hora llego| cuanto (tiempo )?(me )?queda| cuanto demoro/.test(s))return{a:'eta'};
+  if(/ (silencio|callate|calla|silencia|sin voz) /.test(s))return{a:'mute'};
+  if(/ (activa|prende|enciende) (la )?voz | vuelve a hablar /.test(s))return{a:'unmute'};
+  if(/ (repite|repitelo|que dijiste) /.test(s))return{a:'repeat'};
+  if(/ (termina|finaliza|acaba|para|deten) (el |la )?(viaje|navegacion|grabacion) |^ (termina|terminar|finaliza|finalizar) $/.test(s))return{a:'end'};
+  if(/ graba(r)? (el |mi |este )?viaje /.test(s))return{a:'rec'};
+  if(/^ (si|vamos|dale|empieza|empezar|ok|listo|ya) $/.test(s))return{a:'start'};
+  const m=s.match(/ (llevame|vamos|ir|voy|quiero ir|navega|lleva|ruta) (a |al |hacia |para )?(la |mi |el )?(casa|trabajo|oficina|chamba) /);
+  if(m)return{a:'go',k:m[4]==='casa'?'home':'work'};
+  return null;
+}
+function reply(t){if(!t)return;say(t,{force:true,urgent:true});toast(t,4000,'spark')}
+function etaText(){
+  if(navOn&&route){const remain=lastNav?lastNav.remain:route.len,secs=secsLeft(remain);
+    return `Te faltan ${sayDist(remain)}, unos ${Math.max(1,Math.round(secs/60))} minutos. Llegas a las ${sayClock(Date.now()+secs*1000)}.`}
+  if(recOn&&rec){const el=(Date.now()-rec.start)/1000,p0=rec.pts[0],p=p0&&predictDest(rec.start,[p0[0],p0[1]]);
+    let t=`Llevas ${sayDist(rec.dist)} en ${Math.max(1,Math.round(el/60))} minutos.`;
+    if(p&&me){const left=dist([me.lat,me.lon],[p.lat,p.lon])*1.3,v=rec.dist>300&&el>60?rec.dist/el:speedKmh()/3.6,secs=left/Math.max(v,2);
+      t+=` Si vas a ${p.short}, te faltan unos ${Math.max(1,Math.round(secs/60))} minutos.`}
+    return t}
+  return 'No estás en un viaje. Dime a dónde quieres ir.';
+}
+// modo desarrollador: lo que dices manda sobre OpenStreetMap (mismo «Mi mapa» que tocar el cartel)
+function voiceFix(t){
+  if(!me||!(me.acc<40)){reply('Aún no tengo buena señal de GPS.');return}
+  if(t==='st'&&fix&&fix.t==='cy'){fixStop();reply('Anotado: aquí termina la ciclovía.');return}
+  if(fix&&fix.t===t){reply(t==='cy'?'Sigo marcando ciclovía.':'Sigo marcando sin ciclovía.');return}
+  if(fix)fixStop();
+  fix={t,last:null,m:0,voz:1};
+  logEv('correccion',{lat:+me.lat.toFixed(6),lon:+me.lon.toFixed(6),es:t,voz:1});
+  fixTick(heading||0);store.set('mapa',mapa);
+  reply(t==='cy'?'Anotado: aquí hay ciclovía. Cuando termine, dime: aquí no hay ciclovía.':'Anotado: aquí no hay ciclovía. Cuando vuelva, dime: aquí hay ciclovía.');
+}
+function voiceSem(on){
+  if(!me||!(me.acc<40)){reply('Aún no tengo buena señal de GPS.');return}
+  for(const q in semMio){const [a,b]=q.split(',').map(Number);if(dist([a,b],[me.lat,me.lon])<25)delete semMio[q]}
+  semMio[me.lat.toFixed(5)+','+me.lon.toFixed(5)]=[on?1:0,new Date().toISOString().slice(0,10)];store.set('semMio',semMio);
+  logEv('semaforo-voz',{lat:+me.lat.toFixed(6),lon:+me.lon.toFixed(6),hay:on});
+  if(route){applySems(route);paintNodes(route)}
+  reply(on?'Anotado: aquí hay semáforo.':'Anotado: aquí no hay semáforo.');
+}
+// tus semáforos marcados con la voz se agregan (o se quitan) en las rutas
+function applySems(r){
+  if(!r||!r.pts||!r.cum||!Object.keys(semMio).length)return r;
+  let nodes=(r.nodes||[]).slice();
+  for(const q in semMio){const [a,b]=q.split(',').map(Number),on=semMio[q][0];
+    let bi=-1,bd=25;for(let i=0;i<r.pts.length;i++){const d=dist([a,b],r.pts[i]);if(d<bd){bd=d;bi=i}}
+    if(bi<0)continue;const at=r.cum[bi];
+    if(on){if(!nodes.some(n=>n.kind==='signal'&&Math.abs(n.at-at)<25))nodes=nodes.filter(n=>!(Math.abs(n.at-at)<25)).concat({lat:a,lon:b,kind:'signal',at,mine:1})}
+    else nodes=nodes.filter(n=>!(n.kind==='signal'&&Math.abs(n.at-at)<25));
+  }
+  r.nodes=nodes.sort((x,y)=>x.at-y.at);return r;
+}
+async function goPlace(f,q){
+  if(navOn||recOn){reply('Para ir a otro lugar, primero di: termina el viaje.');return}
+  let p=f;
+  if(!p&&q){const list=await findPlaces(q,'aqui');p=list[0];if(!p){reply(`No encontré ${q}.`);return}}
+  if(!p)return;
+  setTo({name:p.name,lat:p.lat,lon:p.lon});
+  if(f){startWhenReady=true;reply(`Vamos a ${f===favs.home?'casa':f===favs.work?'tu trabajo':p.name}.`)}
+  else{startWhenReady=false;reply(`Encontré ${p.name}. Si quieres ir, dime: vamos.`)}
+  // ruta lista → empieza sola (Casa y Trabajo); para un lugar buscado, espera tu «vamos»
+  for(let i=0;i<40&&startWhenReady;i++){await new Promise(r=>setTimeout(r,250));if($('bGo')&&routes.length){startWhenReady=false;$('bGo').click();return}}
+}
+function voiceSearch(q){
+  if(navOn||recOn){reply('Para buscar lugares, primero termina el viaje.');return}
+  setSheet(2);activeInput='to';$('to').value=q;search(q);reply(`Busco ${q}.`);
+}
+function runCmd(c,raw){
+  logEv('voz-cmd',{dijo:raw,a:c.a});
+  if(['cyc','nocyc','sem','nosem','fixend'].includes(c.a)&&!devMode){reply('Para entrenar el mapa con la voz, activa el modo desarrollador en Ajustes.');return}
+  switch(c.a){
+    case 'cyc':return voiceFix('cy');
+    case 'nocyc':return voiceFix('st');
+    case 'fixend':fixStop();return reply('Listo, guardado.');
+    case 'sem':return voiceSem(true);
+    case 'nosem':return voiceSem(false);
+    case 'eta':return reply(etaText());
+    case 'mute':if(!muted)$('bMute').click();return toast('Voz en silencio',2000,'speaker');
+    case 'unmute':if(muted)$('bMute').click();return;
+    case 'repeat':return reply(lastSaid||'Aún no he dicho nada.');
+    case 'end':if(navOn||recOn)return $('bEnd').click();return reply('No hay un viaje en curso.');
+    case 'rec':if(navOn||recOn)return reply('Ya estoy siguiendo tu viaje.');startRec();return reply('Grabando tu viaje.');
+    case 'start':if(!navOn&&!recOn&&$('bGo')&&routes.length){$('bGo').click();return}return reply('Primero dime a dónde quieres ir.');
+    case 'go':return goPlace(c.k?favs[c.k]:null,c.q);
+    case 'buscar':return voiceSearch(c.q);
+    case 'say':return reply(c.t);
+    default:return reply('No te entendí. Prueba: cuánto me falta, o llévame a casa.');
+  }
+}
+async function handleVoice(text){
+  const c=ruleCmd(text);if(c)return runCmd(c,text);
+  if(!iaState.ok)return runCmd({a:'nada'},text);
+  $('listenT').textContent='Pensando…';
+  const ctx=navOn&&to?`Ahora está navegando hacia ${to.name}.`:recOn?'Ahora está grabando su viaje sin navegar.':'Ahora no está en un viaje.';
+  const j=iaJSON(await ia(cmdInstr(),`${ctx}\nEl ciclista dijo: "${text}"`));
+  if(!j||!j.accion)return runCmd({a:'nada'},text);
+  const A={ir:'go',buscar:'buscar',cuanto_falta:'eta',silencio:'mute',voz:'unmute',repetir:'repeat',terminar:'end',grabar:'rec',empezar:'start',pregunta:'say',
+    hay_ciclovia:'cyc',no_hay_ciclovia:'nocyc',hay_semaforo:'sem',no_hay_semaforo:'nosem'};
+  let cmd={a:A[plain(j.accion).replace(/ /g,'_')]||'nada'};const lugar=String(j.lugar||'').trim();
+  if(cmd.a==='go'||cmd.a==='buscar'){const p=plain(lugar);
+    if(/^(mi |la )?casa$/.test(p))cmd={a:'go',k:'home'};else if(/^(el |mi )?(trabajo|oficina|chamba)$/.test(p))cmd={a:'go',k:'work'};else if(lugar)cmd.q=lugar.slice(0,60);else cmd.a='nada'}
+  if(cmd.a==='say')cmd.t=String(j.respuesta||'').replace(/["*#]/g,'').slice(0,240)||'No sé la respuesta.';
+  logEv('ia-cmd',{dijo:text,ia:j});
+  return runCmd(cmd,text);
+}
+async function voiceCmd(){
+  if(!NATIVE){toast('El asistente de voz funciona en la app del iPhone',3000,'speaker');return}
+  if(listening){try{await Voz.stopListen()}catch(e){}return}
+  listening=true;document.body.classList.add('oyendo');$('listen').hidden=false;$('listenT').textContent='Te escucho…';
+  vq=[];try{await Voz.stop()}catch(e){}
+  if(!micL)try{micL=await Voz.addListener('escucha',e=>{if(listening&&e&&e.text)$('listenT').textContent=e.text})}catch(e){}
+  let text='',err=null;
+  try{const r=await Voz.listen({lang:'es-PE',maxSecs:8});text=String((r&&r.text)||'').trim()}catch(e){err=String((e&&e.message)||e)}
+  listening=false;document.body.classList.remove('oyendo');
+  if(err||!text){$('listen').hidden=true;if(err)reply(err);return}
+  $('listenT').textContent='«'+text+'»';
+  try{await handleVoice(text)}finally{setTimeout(()=>{if(!listening)$('listen').hidden=true},2500)}
+}
+$('bMic').onclick=voiceCmd;$('bMicHome').onclick=voiceCmd;$('listen').onclick=()=>{if(listening)Voz.stopListen().catch(()=>{});else $('listen').hidden=true};
+iaCheck();document.addEventListener('visibilitychange',()=>{if(!document.hidden)iaCheck()});
+
+/* comentario del viaje: Apple Intelligence lo escribe con tus datos reales (solo con esos datos) */
+async function tripComment(o){
+  const box=$('sumAI');box.hidden=true;box.innerHTML='';
+  if(!iaState.ok||!(o.d>=500)||!(o.time>=120))return;
+  const prev=trips.filter(x=>realTrip(x)&&Math.abs(x.date-o.end)>5000&&(x.veh||'bike')===o.veh&&dist([x.fLat,x.fLon],o.f)<400&&dist([x.tLat,x.tLon],o.t)<400).map(x=>x.time).sort((a,b)=>a-b);
+  const med=prev.length?prev[Math.floor(prev.length/2)]:null;
+  let stopS=0;const P=o.pts||[];
+  for(let i=1;i<P.length;i++){const dt=(P[i][2]-P[i-1][2])/1000,dd=dist([P[i-1][0],P[i-1][1]],[P[i][0],P[i][1]]);if(dt>8&&dd/dt<0.8)stopS+=dt}
+  const kmh=o.d/o.time*3.6,ls=learnedSpeed();
+  const data=[`Destino: ${o.to||'sin nombre'}`,`Salida: ${clock(o.start)} (${TOD_LABEL[todKey(o.start)]})`,`Tiempo: ${Math.round(o.time/60)} min`,
+    `Distancia: ${(o.d/1000).toFixed(1)} km`,`Velocidad media: ${kmh.toFixed(1)} km/h`+(ls?` (tu media de siempre: ${ls.toFixed(1)} km/h)`:''),
+    `Tiempo detenido (semáforos y paradas): ${Math.round(stopS/60)} min`,
+    med?`Este trayecto sueles hacerlo en ${Math.round(med/60)} min (${prev.length} viajes); tu mejor tiempo: ${Math.round(prev[0]/60)} min`:'Es la primera vez que la app registra este trayecto'].join('\n');
+  const t=await ia(COMMENT_INSTR,data,20000);
+  if(!t||$('sumSheet').style.display!=='flex')return;
+  const clean=String(t).replace(/["*#]/g,'').replace(/\s+/g,' ').trim().slice(0,400);
+  box.innerHTML=ic('spark',16,'tipi')+' '+esc(clean);box.hidden=false;
+  say(clean);
+}
 
 /* ---------- recientes (pantalla principal): toca uno y te arma la ruta ---------- */
 function renderRecent(){

@@ -17,12 +17,15 @@ plutil -replace UISupportedInterfaceOrientations -json '["UIInterfaceOrientation
 # navegación en la pantalla de bloqueo y en la Dynamic Island (Actividad en vivo)
 plutil -replace NSSupportsLiveActivities -bool YES "$P"
 plutil -replace NSSupportsLiveActivitiesFrequentUpdates -bool YES "$P"
+# asistente de voz: micrófono y reconocimiento de voz (en el iPhone)
+plutil -replace NSMicrophoneUsageDescription -string "Para que le hables a CicloLima mientras pedaleas: «¿cuánto me falta?», «llévame a casa», «aquí hay ciclovía»." "$P"
+plutil -replace NSSpeechRecognitionUsageDescription -string "CicloLima convierte lo que dices en comandos, dentro de tu iPhone." "$P"
 plutil -remove UIRequiredDeviceCapabilities "$P" || true
 plutil -lint "$P"
 
 # ícono (1024 px) y pantalla de inicio: el ícono centrado sobre gris claro
 A=ios/App/App/Assets.xcassets
-sips -s format png -z 1024 1024 icon-512.png --out "$A/AppIcon.appiconset/AppIcon-512@2x.png" >/dev/null
+cp icon-1024.png "$A/AppIcon.appiconset/AppIcon-512@2x.png" >/dev/null
 sips -s format png -p 2732 2732 --padColor F2F2F7 icon-512.png --out splash.png >/dev/null
 for f in "$A"/Splash.imageset/*.png; do cp splash.png "$f"; done
 rm splash.png

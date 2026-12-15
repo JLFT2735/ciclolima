@@ -11,6 +11,7 @@ on:
       - package-lock.json
       - capacitor.config.json
       - icon-512.png
+      - icon-1024.png
       - native/**
       - scripts/**
       - .github/workflows/ios.yml
@@ -39,6 +40,13 @@ jobs:
 
       - name: Preparar la web de la app
         run: node scripts/build-www.mjs
+
+      # Apple Intelligence (FoundationModels) necesita el SDK de iOS 26: se usa el Xcode 26 más nuevo de la Mac
+      - name: Elegir Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
+          echo "::notice title=Xcode::$(xcodebuild -version | tr '\n' ' ')"
 
       # Si algo falla, el final del registro se publica como anotación (visible sin iniciar sesión)
       - name: Crear proyecto iOS

@@ -524,6 +524,7 @@ async function smart(browser) {
   let started = -1;
   for (let i = 1; i < PTS.length; i++) { await page.clock.runFor(8000); await send(PTS[i]); if (started < 0 && await page.locator('#ntop').isVisible()) started = i; }
   ok('detección: en bici empieza a grabar sola', started > 0 && started <= 8 && /Grabando/.test(await page.locator('#nDist').innerText()), 'punto ' + started);
+  ok('detección: avisa con la voz que empezó a grabar', (await page.evaluate(() => window.__log.spoken.join(' '))).includes('Grabo tu viaje'));
   ok('detección: cuenta desde que empezaste a moverte', /2,\d km/.test(await page.locator('#nSub').innerText()), await page.locator('#nSub').innerText());
   await page.evaluate(() => document.getElementById('bEnd').click()); await page.clock.runFor(1500);
   await page.waitForFunction(() => /Guardado|no lo usé/.test(document.getElementById('sumNote').textContent), null, { timeout: 10000 });
@@ -540,8 +541,80 @@ async function smart(browser) {
   await ctx.close();
 }
 
+// asistente de voz: micrófono y Apple Intelligence simulados (en el iPhone los da Escucha.swift)
+async function vozT(browser) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.route(/capacitor\.js$/, r => r.fulfill({ contentType: 'application/javascript', body: '' }));
+  await mockNet(page);
+  await page.clock.install({ time: new Date('2026-12-16T08:05:00-05:00') });
+  await page.addInitScript(() => {
+    const log = window.__log = { spoken: [], ai: [] }; window.__heard = [];
+    const prefs = {};
+    const px = o => new Proxy(o, { get: (t, k) => k in t ? t[k] : k === 'then' ? undefined : async () => ({ files: [], keys: [], voices: [], remove() {} }) });
+    const plugins = { Preferences: { keys: async () => ({ keys: Object.keys(prefs) }), get: async ({ key }) => ({ value: prefs[key] ?? null }), set: async ({ key, value }) => { prefs[key] = value; } },
+      Share: px({}), Filesystem: px({}),
+      Voz: px({ speak: async o => { log.spoken.push(o.text); }, stop: async () => {}, addListener: async () => ({ remove: async () => {} }),
+        listen: async () => ({ text: window.__heard.shift() || '' }), stopListen: async () => {}, aiStatus: async () => ({ ok: true }),
+        ai: async ({ instructions, prompt }) => {
+          log.ai.push(prompt);
+          if (/búsqueda de lugares/.test(instructions)) return { text: '{"buscar":"café","cerca":"ruta"}' };
+          if (/compañero de ciclismo/.test(instructions)) return { text: 'Buen viaje: fuiste a buen ritmo y casi no te detuviste.' };
+          if (/clima/.test(prompt)) return { text: 'Claro: {"accion":"pregunta","lugar":"","respuesta":"No tengo datos del clima, pero lleva casaca por si acaso."}' };
+          return { text: '{"accion":"nada"}' };
+        } }),
+      BackgroundGeolocation: { addWatcher: async (opt, cb) => { window.__geoCb = cb; return 'w1'; }, removeWatcher: async () => {} } };
+    window.Capacitor = { isNativePlatform: () => true, registerPlugin: n => plugins[n] };
+  });
+  const send = (p, spd = 5) => page.evaluate(([la, lo, s]) => window.__geoCb({ latitude: la, longitude: lo, accuracy: 6, speed: s, bearing: null, time: Date.now() }), [p[0], p[1], spd]);
+  const spoken = () => page.evaluate(() => window.__log.spoken.join(' | '));
+  const talk = async t => { await page.evaluate(t => { window.__heard.push(t); const b = document.getElementById('bMic'); (b.offsetParent ? b : document.getElementById('bMicHome')).click(); }, t); for (let i = 0; i < 6; i++) { await page.clock.runFor(200); await page.waitForTimeout(30); } };
+  await page.goto('file:///' + REPO + '/www/index.html'); await page.clock.runFor(1500);
+  await send(HOME, 0); await page.clock.runFor(500);
+  // cerrar la sugerencia para que no interfiera
+  await setPg(page, ''); ok('voz: Ajustes muestra Apple Intelligence lista', /Lista/.test(await page.locator('#iaState').innerText()), await page.locator('#iaState').innerText()); await closeSet(page);
+  // «llévame al trabajo»: arma la ruta y empieza sola
+  await talk('Llévame al trabajo');
+  for (let i = 0; i < 40 && !(await page.locator('#ntop').isVisible()); i++) { await page.clock.runFor(250); await page.waitForTimeout(60); }
+  ok('voz: «llévame al trabajo» arma la ruta y empieza a navegar', await page.locator('#ntop').isVisible() && /Huawei/.test(await page.inputValue('#to')), await spoken());
+  ok('voz: botón de micrófono visible al navegar', await page.locator('#bMic').isVisible());
+  for (let i = 0; i < 4; i++) { await page.clock.runFor(8000); await send(PTS[i]); }
+  await talk('¿Cuánto me falta?');
+  ok('voz: «cuánto me falta» responde con distancia y hora', /Te faltan .* Llegas a las/.test(await spoken()), (await spoken()).slice(-160));
+  await talk('aquí hay semáforo');
+  ok('voz: sin modo desarrollador no entrena', /activa el modo desarrollador/.test(await spoken()));
+  await page.evaluate(() => document.getElementById('bDev').click());
+  for (let i = 4; i < 6; i++) { await page.clock.runFor(8000); await send(PTS[i]); }
+  await talk('Aquí hay ciclovía');
+  for (let i = 6; i < 12; i++) { await page.clock.runFor(8000); await send(PTS[i]); }
+  await talk('aquí no hay ciclovía');
+  const mp = await page.evaluate(() => JSON.parse(localStorage.getItem('mapa') || '{}'));
+  ok('voz dev: «aquí hay ciclovía» … «aquí no hay» guarda el tramo en tu mapa', Object.values(mp).filter(m => m[0] === 'cy').length >= 4 && /aquí termina la ciclovía/.test(await spoken()), Object.keys(mp).length + ' celdas');
+  await page.clock.runFor(8000); await send(PTS[12]);
+  await talk('Aquí hay un semáforo');
+  const sm = await page.evaluate(() => JSON.parse(localStorage.getItem('semMio') || '{}'));
+  ok('voz dev: «aquí hay un semáforo» queda guardado', Object.values(sm).some(v => v[0] === 1) && /Anotado: aquí hay semáforo/.test(await spoken()), JSON.stringify(sm));
+  await talk('oye qué tal el clima hoy');
+  ok('voz: lo que no es frase fija lo entiende Apple Intelligence', /No tengo datos del clima/.test(await spoken()), (await spoken()).slice(-120));
+  for (let i = 13; i < PTS.length; i++) { await page.clock.runFor(8000); await send(PTS[i]); }
+  await page.clock.runFor(4000); await send(END, 0); await page.clock.runFor(4000);
+  for (let i = 0; i < 20 && !(await page.locator('#sumAI').isVisible()); i++) { await page.clock.runFor(300); await page.waitForTimeout(60); }
+  ok('IA: comentario del viaje al llegar', await page.locator('#sumSheet').isVisible() && /buen ritmo/.test(await page.locator('#sumAI').innerText()), await page.locator('#sumAI').innerText().catch(() => ''));
+  const ap = await page.evaluate(() => window.__log.ai.filter(p => /Tiempo detenido/.test(p))[0] || '');
+  ok('IA: el comentario usa tus datos reales', /Distancia: 2,\d km|Distancia: 2\.\d km/.test(ap) && /Velocidad media/.test(ap), ap.replace(/\n/g, ' · ').slice(0, 200));
+  await page.click('#sumOk');
+  // búsqueda con lenguaje normal
+  await page.click('#to'); await page.fill('#to', 'un café en el camino al trabajo'); await page.clock.runFor(400);
+  for (let i = 0; i < 20 && !/Busco/.test(await page.locator('#sug').innerText()); i++) { await page.clock.runFor(200); await page.waitForTimeout(60); }
+  ok('IA: «un café en el camino al trabajo» busca café cerca de tu ruta', /Busco «café» cerca de tu ruta/.test(await page.locator('#sug').innerText()), (await page.locator('#sug').innerText()).slice(0, 120));
+  ok('voz: sin errores de JavaScript', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge' });
+  try { await vozT(browser); } catch (e) { ok('prueba de voz terminó sin excepción', false, e.message); }
   try { await smart(browser); } catch (e) { ok('prueba inteligente terminó sin excepción', false, e.message); }
   try { await native(browser); } catch (e) { ok('prueba app terminó sin excepción', false, e.message); }
   try { await web(browser); } catch (e) { ok('prueba web terminó sin excepción', false, e.message); }

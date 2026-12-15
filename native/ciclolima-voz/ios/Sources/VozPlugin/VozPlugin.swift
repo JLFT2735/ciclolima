@@ -22,7 +22,12 @@ public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate
         CAPPluginMethod(name: "stopHeading", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "liveStart", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "liveUpdate", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "liveEnd", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "liveEnd", returnType: CAPPluginReturnPromise),
+        // asistente de voz (Escucha.swift): escuchar y Apple Intelligence en el iPhone
+        CAPPluginMethod(name: "listen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stopListen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "aiStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "ai", returnType: CAPPluginReturnPromise)
     ]
 
     private let synth = AVSpeechSynthesizer()

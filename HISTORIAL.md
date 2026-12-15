@@ -193,3 +193,12 @@ Estas notas estaban en la memoria local de Claude Code. En la otra laptop no exi
 - **Sugerencia al abrir**: "¿Vas a Trabajo? Sueles ir a esta hora · ~32 min · llegas 8:37". Cada viaje guardado vota por su destino según la hora, el tipo de día, desde dónde saliste y lo reciente que es. Sin historial: de lunes a viernes, en la mañana de Casa al Trabajo y en la tarde de vuelta. El tiempo es la mediana de tus viajes reales a esa hora.
 - **Graba sola**: con la app abierta, si vas a 9–40 km/h unos 40 s y te alejaste 150 m, empieza a grabar (cuenta desde que empezaste a moverte). Si la media pasa de 24 km/h (auto o bus), no se usa para aprender. Se apaga en Ajustes → Lo que aprendió.
 - **Tus costumbres** en Lo que aprendió: a qué hora sales y cuánto tardas en la ida y la vuelta, tu mejor tiempo, si vas más rápido que antes y los km de los últimos 7 días.
+
+## q) Asistente de voz con Apple Intelligence y logo nuevo (15-dic-2026)
+- iPhone 17 Pro → se usa el modelo de Apple Intelligence que corre dentro del iPhone (FoundationModels, iOS 26): gratis, sin internet y sin enviar datos. Código nativo en `native/ciclolima-voz/ios/Sources/VozPlugin/Escucha.swift` (micrófono + reconocimiento de voz en el iPhone + modelo). El workflow elige el Xcode 26 más nuevo y anota la versión.
+- **Comandos de voz** (botón de micrófono al navegar, al grabar y en el mapa): primero frases fijas («¿cuánto me falta?», «llévame a casa/al trabajo», «silencio», «repite», «termina el viaje», «graba el viaje», «vamos»); lo demás lo interpreta Apple Intelligence (ir a un lugar, buscar, preguntas).
+- **Modo desarrollador** (Ajustes → Asistente de voz): «aquí hay ciclovía» … «aquí no hay ciclovía» marca el tramo en «Mi mapa» (igual que tocar el cartel); «aquí hay / no hay semáforo» se guarda en `semMio` y se agrega o quita en las rutas.
+- **Comentario del viaje** al llegar, escrito por Apple Intelligence solo con tus datos (tiempo, distancia, velocidad, tiempo detenido, tu tiempo de siempre).
+- **Búsqueda con lenguaje normal**: «un café en el camino al trabajo» → busca «café» ordenado por cercanía a tu ruta.
+- Al empezar a grabar sola, la app lo dice en voz alta; durante la grabación también hay micrófono.
+- Logo nuevo minimalista: bici de línea blanca sobre verde, el eje delantero es un punto lima de «estás aquí». Fuente en `icon.svg`; `icon-1024.png` para el iPhone.
