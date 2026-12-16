@@ -171,7 +171,8 @@ public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate
     private func scheduleRelease() {
         releaseWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            guard let self = self, !self.synth.isSpeaking, self.pending.isEmpty else { return }
+            // si el micrófono está abierto no se suelta el audio: antes esto lo apagaba a medio dictado
+            guard let self = self, !self.synth.isSpeaking, self.pending.isEmpty, !Escucha.shared.active else { return }
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
         releaseWork = work
@@ -185,6 +186,7 @@ public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate
         let rate = call.getFloat("rate") ?? 1.0
         let flush = call.getBool("flush") ?? false
         DispatchQueue.main.async {
+            if Escucha.shared.active { call.resolve(); return }   // te está escuchando: no habla encima
             if flush { self.synth.stopSpeaking(at: .immediate) }
             self.activateSession()
             let utterance = AVSpeechUtterance(string: text)
@@ -195,7 +197,9 @@ public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate
             }
             utterance.rate = min(AVSpeechUtteranceMaximumSpeechRate, max(AVSpeechUtteranceMinimumSpeechRate, AVSpeechUtteranceDefaultSpeechRate * rate))
             utterance.volume = 1.0
-            utterance.preUtteranceDelay = 0.05
+            utterance.pitchMultiplier = 1.0
+            // un respiro al empezar: con AirPods se perdía la primera sílaba mientras baja la música
+            utterance.preUtteranceDelay = self.synth.isSpeaking ? 0.05 : 0.2
             self.pending[ObjectIdentifier(utterance)] = call
             self.synth.speak(utterance)
         }

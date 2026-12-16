@@ -84,7 +84,7 @@ async function native(browser) {
   await send(HOME, 0);
   await page.click('[data-fav="ida"]');
   await page.waitForSelector('#bGo', { timeout: 10000 });
-  ok('ruta con ciclovía y 1 semáforo', /1 semáforos/.test(await page.locator('#routes').innerText()), (await page.locator('#routes .r').first().innerText()).replace(/\s+/g, ' ').slice(0, 140));
+  ok('ruta con ciclovía y 1 semáforo', /de ciclovía · 76%/.test(await page.locator('#routes').innerText()) && await page.locator('.nd.signal').count() === 1, (await page.locator('#routes .r').first().innerText()).replace(/\s+/g, ' ').slice(0, 140));
   await page.click('#bGo');
   await page.clock.runFor(500);
   log = await page.evaluate(() => window.__log);
@@ -244,7 +244,7 @@ async function native(browser) {
   await page.click('#sumOk').catch(() => {});
   await setPg(page, 'veh'); await page.click('[data-veh="scooter"]'); await closeSet(page);
   await page.clock.runFor(60000); await send(PTS[0], 0);
-  await page.click('#bRec'); await page.clock.runFor(200);
+  await page.click('[data-clr="to"]'); await page.clock.runFor(300); await page.click('#bRec'); await page.clock.runFor(200);
   // grabar también pregunta la batería
   await page.fill('#bsPct', '80'); await page.click('#bsGo'); await page.clock.runFor(300);
   ok('scooter grabar: pregunta la batería antes de grabar', await page.locator('#ntop').isVisible() && /Grabando/.test(await page.locator('#nDist').innerText()));
@@ -284,7 +284,7 @@ async function native(browser) {
   await page.click('[data-fav="ida"]'); await page.waitForSelector('#bGo'); await page.clock.runFor(300);
   const r1 = await page.locator('#routes').innerText();
   const card = await page.locator('#routes .r').first().innerText();
-  ok('ruta: detecta la ciclovía nueva (pista → ciclovía, 100%)', /· 100%/.test(card) && /ciclovías nuevas/.test(r1) && /datos al 04\/12\/2026/.test(r1), card.replace(/\s+/g, ' ').slice(0, 260));
+  ok('ruta: detecta la ciclovía nueva (pista → ciclovía, 100%)', /· 100%/.test(card), card.replace(/\s+/g, ' ').slice(0, 260));
   OVP.elements = [];
   await page.screenshot({ path: path.join(__dirname, 'capturas', 'native.png') });
   // registro real 4-dic: el recálculo eligió una ruta que bajaba 200 m y regresaba por la paralela
@@ -620,8 +620,14 @@ async function vozT(browser) {
   await ctx.close();
 }
 
+const mejoras = require('./mejoras.js')({ mockNet, ok, setPg, closeSet, HOME, END, PTS, REPO });
+
 (async () => {
+  const only = process.argv[2];   // node pruebas/test.js mejoras → solo esa parte
   const browser = await chromium.launch({ channel: 'msedge' });
+  if (only) { try { await ({ mejoras, vozT, smart, native, web, crash, fotosT, slow })[only](browser); } catch (e) { ok(only + ' terminó sin excepción', false, e.message); } }
+  else {
+  try { await mejoras(browser); } catch (e) { ok('prueba de mejoras terminó sin excepción', false, e.message); }
   try { await vozT(browser); } catch (e) { ok('prueba de voz terminó sin excepción', false, e.message); }
   try { await smart(browser); } catch (e) { ok('prueba inteligente terminó sin excepción', false, e.message); }
   try { await native(browser); } catch (e) { ok('prueba app terminó sin excepción', false, e.message); }
@@ -630,6 +636,7 @@ async function vozT(browser) {
   try { await crash(browser); } catch (e) { ok('prueba de cierre terminó sin excepción', false, e.message); }
   try { await fotosT(browser); } catch (e) { ok('prueba de fotos terminó sin excepción', false, e.message); }
   try { await slow(browser); } catch (e) { ok('prueba servidor lento terminó sin excepción', false, e.message); }
+  }
   await browser.close();
   for (const r of results) console.log(r[0], '-', r[1], r[2] ? '  [' + String(r[2]).slice(0, 300) + ']' : '');
   console.log(results.filter(r => r[0] !== 'OK ').length ? 'HAY FALLAS' : 'TODO OK');

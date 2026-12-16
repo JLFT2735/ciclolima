@@ -11,7 +11,11 @@ import FoundationModels
 final class Escucha {
     static let shared = Escucha()
 
-    private let engine = AVAudioEngine()
+    private var engine: AVAudioEngine?
+    /// qué falló en cada intento, para el registro
+    private(set) var detail = ""
+    /// true mientras el micrófono está en uso: la voz de navegación no debe tocar la sesión de audio
+    var active: Bool { return done != nil }
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var recognizer: SFSpeechRecognizer?
@@ -24,6 +28,7 @@ final class Escucha {
         if done != nil { finish(text: last) }    // si había otra escucha, termina
         self.done = done
         last = ""
+        detail = ""
         SFSpeechRecognizer.requestAuthorization { st in
             DispatchQueue.main.async {
                 guard st == .authorized else {
@@ -54,32 +59,70 @@ final class Escucha {
             return
         }
         recognizer = rec
-        let session = AVAudioSession.sharedInstance()
-        do {
-            try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
-            try session.setActive(true)
-        } catch {
-            finish(err: "No se pudo usar el micrófono")
-            return
-        }
         let req = SFSpeechAudioBufferRecognitionRequest()
         req.shouldReportPartialResults = true
         if rec.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
-        req.contextualStrings = ["ciclovía", "semáforo", "CicloLima", "Casa", "Trabajo", "cuánto me falta"]
+        req.contextualStrings = ["ciclovía", "semáforo", "CicloLima", "Casa", "Trabajo", "cuánto me falta", "batería"]
         request = req
-        let input = engine.inputNode
-        let fmt = input.outputFormat(forBus: 0)
-        guard fmt.sampleRate > 0, fmt.channelCount > 0 else {
-            finish(err: "No se pudo usar el micrófono")
-            return
+        openMic(req: req, attempt: 0, errors: []) { [weak self] in
+            self?.recognize(rec: rec, req: req, maxSecs: maxSecs, partial: partial)
         }
-        input.removeTap(onBus: 0)
-        input.installTap(onBus: 0, bufferSize: 1024, format: fmt) { buf, _ in req.append(buf) }
-        engine.prepare()
-        do { try engine.start() } catch {
-            finish(err: "No se pudo usar el micrófono")
-            return
+    }
+
+    /// Abre el micrófono con hasta 4 intentos. Al pasar de música/voz a micrófono los AirPods cambian de modo y durante
+    /// un momento iOS da un formato vacío o un error: por eso se espera y se reintenta, y los últimos intentos usan el micrófono del iPhone.
+    private func openMic(req: SFSpeechAudioBufferRecognitionRequest, attempt: Int, errors: [String], ready: @escaping () -> Void) {
+        guard done != nil, request === req else { return }   // se canceló mientras esperaba
+        let session = AVAudioSession.sharedInstance()
+        let bluetooth = attempt < 2
+        var step = "categoria"
+        do {
+            var opts: AVAudioSession.CategoryOptions = [.duckOthers, .defaultToSpeaker]
+            if bluetooth { opts.insert(.allowBluetooth) } else { opts.insert(.allowBluetoothA2DP) }
+            try session.setCategory(.playAndRecord, mode: .default, options: opts)
+            step = "activar"
+            try session.setActive(true)
+            if !bluetooth, let mic = session.availableInputs?.first(where: { $0.portType == .builtInMic }) {
+                try? session.setPreferredInput(mic)
+            }
+            step = "formato"
+            closeEngine()
+            let eng = AVAudioEngine()      // nuevo cada vez: uno viejo se queda con el formato de la sesión anterior
+            engine = eng
+            let input = eng.inputNode
+            let fmt = input.outputFormat(forBus: 0)
+            guard fmt.sampleRate > 0, fmt.channelCount > 0 else {
+                throw NSError(domain: "CicloLima", code: 2, userInfo: [NSLocalizedDescriptionKey: "formato vacío"])
+            }
+            input.installTap(onBus: 0, bufferSize: 1024, format: fmt) { buf, _ in req.append(buf) }
+            step = "motor"
+            eng.prepare()
+            try eng.start()
+            ready()
+        } catch {
+            let ns = error as NSError
+            let route = session.currentRoute.inputs.first?.portType.rawValue ?? "sin entrada"
+            let list = errors + ["\(attempt + 1):\(step) \(ns.domain) \(ns.code) [\(route)]"]
+            closeEngine()
+            if attempt >= 3 {
+                detail = list.joined(separator: " | ")
+                finish(err: "No se pudo usar el micrófono")
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (attempt == 0 ? 0.35 : 0.6)) { [weak self] in
+                self?.openMic(req: req, attempt: attempt + 1, errors: list, ready: ready)
+            }
         }
+    }
+
+    private func closeEngine() {
+        guard let eng = engine else { return }
+        if eng.isRunning { eng.stop() }
+        eng.inputNode.removeTap(onBus: 0)
+        engine = nil
+    }
+
+    private func recognize(rec: SFSpeechRecognizer, req: SFSpeechAudioBufferRecognitionRequest, maxSecs: Double, partial: @escaping (String) -> Void) {
         task = rec.recognitionTask(with: req) { [weak self] res, err in
             DispatchQueue.main.async {
                 guard let self = self, self.done != nil else { return }
@@ -108,14 +151,14 @@ final class Escucha {
     private func finish(text: String? = nil, err: String? = nil) {
         silenceWork?.cancel(); silenceWork = nil
         maxWork?.cancel(); maxWork = nil
-        if engine.isRunning { engine.stop() }
-        engine.inputNode.removeTap(onBus: 0)
+        closeEngine()
         request?.endAudio(); request = nil
         task?.cancel(); task = nil
         let d = done
         done = nil
         if d != nil {
             // devuelve el audio a la música / a la voz de navegación
+            try? AVAudioSession.sharedInstance().setPreferredInput(nil)
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
         d?(text, err)
@@ -157,7 +200,7 @@ extension VozPlugin {
             Escucha.shared.start(lang: lang, maxSecs: maxSecs, partial: { [weak self] t in
                 self?.notifyListeners("escucha", data: ["text": t])
             }, done: { text, err in
-                if let err = err { call.reject(err) } else { call.resolve(["text": text ?? ""]) }
+                if let err = err { call.reject(err, Escucha.shared.detail) } else { call.resolve(["text": text ?? ""]) }
             })
         }
     }
