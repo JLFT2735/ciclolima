@@ -216,3 +216,22 @@ Estas notas estaban en la memoria local de Claude Code. En la otra laptop no exi
 - **Batería** (`battLog`): registro de salida, llegada y lo calculado en cada viaje (Ajustes → Vehículo), editable después. `battLearn` descarta datos no creíbles (cargas a medias) y `battWhkm` quita viajes raros. Por voz: «batería 64», «¿cuánta batería me queda?».
 - **Registro de toda la app** (modo desarrollador → Registro de viajes): `appLog`/`appSnapshot`: errores, red por servidor, mapa, giro y brújula, fotos, rutas con puntajes, estacionamientos, batería, voz y toques. No se envía solo. Tiene ubicaciones: nunca subirlo al repo.
 - Pruebas: `pruebas/mejoras.js` (solo esas: `node pruebas/test.js mejoras`).
+
+## s) Primer registro de toda la app (21-dic-2026)
+- Viajes del 16 al 18-dic. 49 recálculos en 3 viajes y horas de llegada que se iban corriendo (ida a un mall: 8:07 → 8:44).
+- **Tiempos**: las rutas de OSRM («directas») no traen semáforos y parecían mucho más rápidas. `routeSecs` suma semáforos por km (`sigDensity`) y las calles sin datos tuyos van 10% más lentas. El ritmo del día (`pace`, `paceK`) ahora se conserva al recalcular; antes volvía a cero cada vez.
+- **Modo libre** (`trip.libre`): si ignoras 3 recálculos seguidos lo dice una vez y calla los giros; sigue con llegada, rampas y cruces sin semáforo. Termina al seguir la ruta 400 m.
+- **Voz**: estaba elegida la Paulina básica con la mejorada instalada; ahora se cambia sola. Sin «mantente en…» repetidos en la misma calle ni «sigue recto»; «km/h» se lee completo.
+- **Recentrar**: 33 toques en el registro. Se centra solo a los 8 s y al encender la pantalla.
+- **Micrófono**: funcionó, pero oyó «O ciclovía» (se perdió el comienzo). Ahora suena un tono y dice «Habla ahora» cuando ya está abierto; si la frase llega cortada, pregunta «¿Hay o no hay?». Falta probarlo en el iPhone.
+- **Batería**: nunca se escribía la de llegada. Si al volver a salir desde el mismo punto marca menos, se toma como la llegada (`bateria-llegada-deducida`). Botón «Está cargado al 100%». Medido: 24% en 8,3 km y 24% en 8,45 km.
+- **Sugerencia**: botón «solo grabar» (es lo que hace en casi todos sus viajes al trabajo).
+- **Lugares grandes** (`BIGPLACE`): terminar a menos de 450 m cuenta como llegada, y donde estacionaste una vez vale más que el centro del estacionamiento en el mapa.
+- **Overpass** falló 47 veces (502/504): tras fallar todos los servidores espera 5–20 min.
+
+## t) Puente con gradas camino al Jockey (21-dic-2026)
+- El 16-dic, al recalcular a las 20:19, ganó una ruta de OSRM que cruza Javier Prado por el **puente peatonal** (OSM: `highway=steps` a los dos lados, ways 294906368 y 316318398). OSRM la marcaba como «cycling», sin avisar, y la app solo descartaba rutas con gradas que BRouter conocía. En el registro: 4 min detenido con mucho movimiento del teléfono (cargando el scooter).
+- **`gradas.json`**: las 6806 escaleras de Lima en OSM (se rehace con `node scripts/gradas.mjs`; `build-www.mjs` la copia). `applyGradas` (dentro de `refineRoute`) revisa cada ruta, también las de OSRM: una escalera cuenta solo si la ruta pasa por todos sus nodos a menos de 3 m (con 7 m salían falsas: escaleras eléctricas junto a un pasillo, gradas al lado de la vereda). Probado con las rutas reales: detecta el puente, BRouter sale sin gradas.
+- Con scooter, en el plan y al recalcular, las rutas con gradas se quitan si hay otra sin gradas (al recalcular, antes que las medias vueltas: mejor volver que cargar el scooter). Si todas tienen, la tarjeta dice «Tiene gradas», el mapa las marca y en marcha avisa «en 100 metros hay gradas. Tendrás que cargar el scooter».
+- **Voz** (en cualquier modo, es seguridad): «aquí hay gradas / escaleras / puente con gradas» y «aquí no hay gradas» (`gradasMio`, va en el respaldo). Lo tuyo manda sobre OSM.
+- Pruebas: `pruebas/gradas.js` (`node pruebas/test.js gradasT`).

@@ -228,6 +228,7 @@ body.oyendo #bMic,body.oyendo #bMicHome{color:#fff;background:#ff2d55}
 #predict .pt small{color:var(--ink2);font-size:13px;display:flex;align-items:center;gap:4px}
 #predict .pt small:first-child{color:#5856d6;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.02em}
 #predict .pgo{background:var(--blue,#0a84ff);color:#fff;font-weight:650;font-size:15px;border-radius:999px;padding:7px 15px;flex:none}
+#predict .prg{width:100%;min-height:44px;margin-top:8px;border:0;border-radius:14px;background:var(--solid);color:var(--ink);font:inherit;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}#predict .prg i{width:11px;height:11px;border-radius:50%;background:#ff3b30}
 #predict .prx{position:absolute;top:6px;right:6px;width:28px;height:28px;border:0;border-radius:50%;background:transparent;color:var(--ink3);font-size:13px}
 .rec .ri{width:36px;height:36px;border-radius:50%;background:rgba(255,59,48,.14);display:grid;place-items:center;flex:none}
 .rec .ri i{width:14px;height:14px;border-radius:50%;background:var(--red);display:block;box-shadow:0 0 0 3px rgba(255,59,48,.25)}
@@ -654,6 +655,7 @@ input[type=number]{-moz-appearance:textfield}
   <label class="bigpct"><input id="bsPct" type="number" inputmode="numeric" min="1" max="100" placeholder="—"><span>%</span><small>Lo que marca el scooter o la app de Grin</small></label>
   <p class="muted" style="margin:0 2px 8px">¿Solo ves rayitas? Toca cuántas hay:</p>
   <div class="bars" id="bsBars"></div>
+  <button class="chip" id="bsFull" style="width:100%;min-height:44px;margin:0 0 10px;font-size:16px;font-weight:600">Está cargado al 100%</button>
   <button class="go" id="bsGo" style="background:var(--blue)">Empezar</button>
   <button class="lnk" id="bsSkip" style="width:100%;margin-top:6px">Saltar (usar la estimada)</button>
 </div></div>
@@ -1028,17 +1030,19 @@ function geomManeuvers(pts,c){
 }
 const MOD={'left':['Gira a la izquierda',-90],'right':['Gira a la derecha',90],'slight left':['Gira ligeramente a la izquierda',-45],'slight right':['Gira ligeramente a la derecha',45],'sharp left':['Gira fuerte a la izquierda',-135],'sharp right':['Gira fuerte a la derecha',135],'uturn':['Da media vuelta',180],'straight':['Sigue recto',0]};
 function osrmManeuvers(steps,pts,c){
-  const out=[];
+  const out=[];let prevN=steps[0]&&steps[0].name||'';const nn=x=>plain(x||'');
   steps.forEach((s,k)=>{
     if(k===0||s.maneuver.type==='arrive')return;
+    const same=s.name&&nn(s.name)===nn(prevN);prevN=s.name||prevN;
     const ty=s.maneuver.type,mo=s.maneuver.modifier||'straight';
-    if((ty==='new name'||ty==='continue')&&mo==='straight')return;
+    if(mo==='straight'&&ty!=='roundabout'&&ty!=='rotary')return;          // seguir recto no es una indicación
+    if(same&&/slight|straight/.test(mo)&&ty!=='roundabout'&&ty!=='rotary')return;   // sigues en la misma calle (San Borja Norte se repetía 8 veces)
     let [t,ang]=MOD[mo]||['Continúa',0];
     if(ty==='roundabout'||ty==='rotary')t=`En la rotonda toma la salida ${s.maneuver.exit||''}`.trim();
     if(ty==='fork'||ty==='merge')t=mo.includes('left')?'Mantente a la izquierda':mo.includes('right')?'Mantente a la derecha':'Sigue recto';
     const loc=[s.maneuver.location[1],s.maneuver.location[0]];
     let bi=0,bd=1e9;for(let i=0;i<pts.length;i++){const d=dist(loc,pts[i]);if(d<bd){bd=d;bi=i}}
-    out.push({t:s.name?`${t} en ${s.name}`:t,ang,at:c[bi],i:bi});
+    out.push({t:s.name&&!/aparcamiento|estacionamiento subterr/i.test(s.name)?`${t} en ${s.name}`:t,ang,at:c[bi],i:bi});
   });
   return out;
 }
@@ -1105,7 +1109,10 @@ function learnArrive(d,e){
 function arriveFor(p){
   if(p.door)return p;   // pediste ir a la puerta
   const k=parkOf(p);
-  const x=llegadas.find(q=>dist(q.d,[p.lat,p.lon])<60);if(!x||x.e.length<2)return k;
+  const x=llegadas.find(q=>dist(q.d,[p.lat,p.lon])<60);if(!x)return k;
+  // en un lugar grande, donde estacionaste una vez vale más que el centro del estacionamiento en el mapa
+  if(x.e.length===1&&BIGPLACE.test(p.name||'')&&dist(x.e[0],[p.lat,p.lon])>30)return{...p,lat:x.e[0][0],lon:x.e[0][1],mine:true};
+  if(x.e.length<2)return k;
   const g=x.e.map(a=>x.e.filter(b=>dist(a,b)<35)).sort((a,b)=>b.length-a.length)[0];
   if(g.length<2||g.length<x.e.length/2)return k;
   const lat=g.reduce((s,q)=>s+q[0],0)/g.length,lon=g.reduce((s,q)=>s+q[1],0)/g.length;
@@ -1114,6 +1121,7 @@ function arriveFor(p){
 /* estacionamientos de OpenStreetMap (por Photon): primero los de bicis, luego motos, luego el de autos más cercano.
    No se usa para Casa, Trabajo ni direcciones sueltas: ahí mandan tus llegadas reales. */
 let parks=store.get('parks',{});
+const BIGPLACE=/mall|comercial|plaza|jockey|larcomar|rambla|shopping|aeropuerto|estadio|universidad|hospital/i;
 const pkKey=p=>p.lat.toFixed(4)+','+p.lon.toFixed(4);
 const MALLISH=/\b(mall|c\.? ?c\.?|centro comercial|plaza vea|real plaza|jockey|larcomar|la rambla|open plaza|megaplaza|shopping|wong|tottus|metro|vivanda|sodimac|promart|centro empresarial|torre|edificio|oficinas?|hospital|cl[ií]nica|universidad|instituto|aeropuerto|estadio|museo|teatro|cine)\b/i;
 function wantsPark(p){
@@ -1124,7 +1132,7 @@ function wantsPark(p){
 function parkOf(p){const c=wantsPark(p)&&parks[pkKey(p)];return c&&c.v?{...p,lat:c.v.lat,lon:c.v.lon,park:c.v.n,parkD:c.v.d}:p}
 const parkKnown=p=>{const c=parks[pkKey(p)];return !!c&&Date.now()-c.t<30*864e5};
 async function findPark(p){
-  const big=/mall|comercial|plaza|jockey|larcomar|rambla|aeropuerto|estadio|universidad|hospital/i.test(p.name||''),R=big?350:180;
+  const big=BIGPLACE.test(p.name||''),R=big?350:180;
   try{
     const tg=['bicycle_parking','motorcycle_parking','parking','parking_entrance'].map(t=>'&osm_tag=amenity:'+t).join('');
     const r=await fetchT(`https://photon.komoot.io/reverse?lat=${p.lat.toFixed(5)}&lon=${p.lon.toFixed(5)}&radius=0.4&limit=30${tg}`,{},8000);
@@ -1244,6 +1252,7 @@ function battRead(pct,sco,km,aprox){
   // bajó la batería y recorriste ≥1 km: eso gastó (si subió, la cargaste: no se aprende nada)
   if(prev&&!aprox&&!prev.aprox&&km-prev.km>=1&&prev.pct>pct)learned=battLearn(sco,km-prev.km,prev.pct-pct);
   const r={t:Date.now(),pct,sco,km:+km.toFixed(2)};if(aprox)r.aprox=1;
+  if(!aprox&&battLog){const l=battLog.find(x=>x.sco===sco);if(l&&l.b==null&&Math.abs(l.fin-km)<0.3&&(l.a==null||pct<l.a)&&Date.now()-l.t<12*3600e3){l.b=pct;store.set('battLog',battLog);appLog('bateria-llegada-deducida',{b:pct,km:l.km})}}
   battReads.push(r);battReads=battReads.slice(-40);store.set('battReads',battReads);
   return learned;
 }
@@ -1273,6 +1282,7 @@ $('bsGo').onclick=()=>{
   bsClose();
 };
 $('bsSkip').onclick=bsClose;
+$('bsFull').onclick=()=>{if(battRead(100))toast('Aprendí cuánto gasta tu scooter',2500,'batt');bsClose()};
 function battEst(sco){
   sco=sco||scoId;const sc=SCOOTERS.find(s=>s.id===sco),last=lastRead(sco);
   if(!last||!sc)return null;
@@ -1280,17 +1290,23 @@ function battEst(sco){
   return{pct:Math.max(0,Math.min(100,last.pct-used)),real:used<0.5,age:Date.now()-last.t};
 }
 const battNowPct=()=>{const b=battEst();return b?Math.round(b.pct):null};
+// semáforos por km: los de las otras rutas en pantalla; si no hay, lo típico en Lima
+let sigKm=1.6;
+const sigPorKm=()=>sigKm;
+function sigDensity(list){const a=list.filter(r=>r.nodes&&r.len>800);if(a.length)sigKm=Math.max(0.8,Math.min(4,a.reduce((s,r)=>s+r.nodes.filter(n=>n.kind==='signal').length,0)/a.reduce((s,r)=>s+r.len/1000,0)))}
 function routeSecs(r,raw){
   const base=speedKmh();
   let secs=0;
   // velocidad de un tramo: la de esa zona si ya la conoce, mezclada con la general del tipo de tramo
-  const seg=(i,t,kt)=>{const p=r.pts[i],z=zoneKmh(p[0],p[1],t)||(t==='st'&&!r.runs?zoneKmh(p[0],p[1],'cy'):null);const k=z?z.w*z.k+(1-z.w)*kt:kt;return (r.cum[i+1]-r.cum[i])/1000/Math.max(3,k)*3600};
+  const seg=(i,t,kt)=>{const p=r.pts[i],z=zoneKmh(p[0],p[1],t)||(t==='st'&&!r.runs?zoneKmh(p[0],p[1],'cy'):null);const k=z?z.w*z.k+(1-z.w)*kt:kt*0.9;return (r.cum[i+1]-r.cum[i])/1000/Math.max(3,k)*3600};
   const useZ=zoneCount()>0&&r.cum;
   if(r.runs&&r.runs.length){
     for(const x of r.runs){const len=x.to-x.from;const k=typeKmh(x.t)||(x.t==='walk'?Math.min(base,5):base);
       if(useZ)for(let i=x.i0;i<x.i1;i++)secs+=seg(i,x.t,k);else secs+=len/1000/k*3600}
   }else{const k=typeKmh('st')||base;if(useZ)for(let i=0;i<r.pts.length-1;i++)secs+=seg(i,'st',k);else secs=r.len/1000/k*3600}
   if(r.nodes)for(const n of r.nodes)if(n.kind==='signal')secs+=sigSecs(n);
+  // las rutas «directas» no traen semáforos: sin esto parecían mucho más rápidas (16-dic: decía 29 min y eran más de 45)
+  if(!r.nodes)secs+=r.len/1000*sigPorKm()*(sigWait()??SIG_DEFAULT);
   if(vehicle!=='scooter')secs+=(r.ascend||0)/15*60;
   return raw?secs:secs*todFactor();
 }
@@ -1364,9 +1380,10 @@ function renderPredict(){
     const here=me?{lat:me.lat,lon:me.lon}:null,mt=here&&myTime(here,p),icn=p.k==='home'?'house':p.k==='work'?'work':'star',col=p.k==='home'?'#0a84ff':p.k==='work'?'#9a6436':'#ff9500';
     const why=p.why==='hist'?(p.n>=3?'Sueles ir a esta hora':'Fuiste a esta hora'):'Es tu hora de siempre';
     const eta=mt?` · ~${Math.round(mt.secs/60)} min · llegas ${clock(Date.now()+mt.secs*1000)}`:'';
-    el.innerHTML=`<button class="pr" id="prGo"><span class="sq" style="background:${col}">${ic(icn,17)}</span><span class="pt"><small>${ic('spark',12)} Sugerencia</small><b>¿Vas a ${esc(p.short)}?</b><small>${why}${eta}</small></span><span class="pgo">Ir</span></button><button class="prx" id="prX" aria-label="Ocultar sugerencia">✕</button>`;
+    el.innerHTML=`<button class="pr" id="prGo"><span class="sq" style="background:${col}">${ic(icn,17)}</span><span class="pt"><small>${ic('spark',12)} Sugerencia</small><b>¿Vas a ${esc(p.short)}?</b><small>${why}${eta}</small></span><span class="pgo">Ir</span></button><button class="prg" id="prRec"><i></i>Ya conozco el camino: solo grabar</button><button class="prx" id="prX" aria-label="Ocultar sugerencia">✕</button>`;
     el.hidden=false;
     $('prGo').onclick=()=>{logEv('sugerencia-usada',{a:p.short,por:p.why});el.hidden=true;setTo({name:p.name,lat:p.lat,lon:p.lon})};
+    $('prRec').onclick=()=>{logEv('sugerencia-grabar',{a:p.short});askBatt(startRec)};
     $('prX').onclick=()=>{predOff=Date.now()+3*3600e3;el.hidden=true};
   }catch(e){}
 }
@@ -1418,7 +1435,8 @@ const estMin=r=>Math.max(1,Math.round(planSecs(r)/60));
 const fmtDur=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`:`${m}:${String(ss).padStart(2,'0')}`};
 const fmtMin=m=>m>=60?`${Math.floor(m/60)} h ${m%60} min`:`${m} min`;
 const fmt=m=>m>=1000?(m/1000).toFixed(1).replace('.',',')+' km':(m>=100?Math.round(m/10)*10:Math.max(5,Math.round(m/5)*5))+' m';
-const sayDist=m=>m>=1000?(m/1000).toFixed(1).replace('.',' coma ')+' kilómetros':(m>=100?Math.round(m/50)*50:Math.round(m/10)*10)+' metros';
+const lc1=t=>t?t[0].toLowerCase()+t.slice(1):t;   // solo la primera letra: los nombres de calles quedan bien
+const sayDist=m=>m>=1000?(x=>x==='1'?'1 kilómetro':x.replace('.',' coma ')+' kilómetros')((m/1000).toFixed(1).replace(/\.0$/,'')):(m>=100?Math.round(m/50)*50:Math.round(m/10)*10)+' metros';
 const clock=ms=>new Date(ms).toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'});
 const sayClock=ms=>{const d=new Date(ms),h=d.getHours()%12||12,m=d.getMinutes();return h+(m?':'+String(m).padStart(2,'0'):' en punto')};   // "07:38 a. m." sin el punto final, para no decir ".."
 function renderSettings(){
@@ -1582,6 +1600,7 @@ async function fetchBox(keys){
   const ab=keys.map(k=>k.split(',').map(Number)),s=Math.min(...ab.map(x=>x[0]))*CELL,w=Math.min(...ab.map(x=>x[1]))*CELL,n=(Math.max(...ab.map(x=>x[0]))+1)*CELL,e=(Math.max(...ab.map(x=>x[1]))+1)*CELL;
   const bb=`${s.toFixed(3)},${w.toFixed(3)},${n.toFixed(3)},${e.toFixed(3)}`;
   const q=`[out:json][timeout:50];(way["highway"="cycleway"](${bb});way["cycleway"~"${CYC_RE}"](${bb});way["cycleway:both"~"${CYC_RE}"](${bb});way["cycleway:left"~"${CYC_RE}"](${bb});way["cycleway:right"~"${CYC_RE}"](${bb});way["bicycle"="designated"](${bb}););out meta geom qt;`;
+  if(Date.now()<ovpOff)return false;   // todos fallaron hace poco: se usa lo guardado y se reintenta después
   for(const url of OVERPASS){
     try{
       const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),30000);
@@ -1592,11 +1611,13 @@ async function fetchBox(keys){
       const out={};for(const k of keys)out[k]={t:now,base,ways:[]};
       for(const wy of ways){const touched=new Set(wy.g.map(p=>Math.floor(p[0]/CELL)+','+Math.floor(p[1]/CELL)));for(const k of touched)if(out[k])out[k].ways.push(wy)}
       for(const k of keys){cycCells[k]=out[k];try{localStorage.setItem('cyc:'+k,JSON.stringify(out[k]))}catch(x){cycPrune();try{localStorage.setItem('cyc:'+k,JSON.stringify(out[k]))}catch(y){}}}
-      cycIdx=null;return true;
+      cycIdx=null;ovpN=0;return true;
     }catch(x){}
   }
+  ovpN=Math.min(ovpN+1,4);ovpOff=Date.now()+ovpN*300000;appLog('ciclovias-servidor',{pausaMin:ovpN*5});
   return false;
 }
+let ovpOff=0,ovpN=0;
 // descarga los cuadros que falten o estén viejos: en zonas de hasta 3×3 cuadros (~6 km), una zona a la vez
 let cycQueue=Promise.resolve();
 function ensureCells(keys,force){
@@ -1701,7 +1722,65 @@ $('lane').onclick=()=>{
   say(fix.t==='cy'?'Anotado: aquí sí hay ciclovía. Toca otra vez donde termine.':'Anotado: aquí no hay ciclovía. Toca otra vez donde empiece.',{force:true,urgent:true});
   fixTick(n.brg);navTick();
 };
-function refineRoute(r){return applySems(markFotos(applyMapa(refineOsm(r))))}
+function refineRoute(r){return applyGradas(applySems(markFotos(applyMapa(refineOsm(r)))))}
+/* ---------- gradas: escaleras de OSM (gradas.json, se arma con scripts/gradas.mjs) + las que marcas con la voz ----------
+   OSRM no avisa las gradas (el 16-dic mandó por el puente peatonal de Javier Prado, con gradas a los dos lados) y BRouter
+   usa una copia vieja de OSM: cada ruta se revisa contra todas las escaleras de Lima. Una escalera cuenta solo si la ruta
+   pasa por todos sus nodos (a menos de 3 m): una vereda o un pasillo que van al lado no cuentan. */
+const GCELL=0.002;let gradas=null,gradasV=0,gradasMioV=0;
+var gradasMio=store.get('gradasMio',{});   // 'lat,lon' → [1 hay | 0 no hay, fecha]
+const gkey=(a,o)=>Math.floor(a/GCELL)+','+Math.floor(o/GCELL);
+function gradasLoad(j){
+  if(!j||!Array.isArray(j.w))return;
+  const ways=[],idx=new Map();
+  for(const d of j.w){const g=[];let a=0,o=0;for(let i=0;i+1<d.length;i+=2){a+=d[i];o+=d[i+1];g.push([a/1e5,o/1e5])}
+    if(g.length<2)continue;
+    // se revisan sus nodos de OSM: una ruta que de verdad sube la escalera pasa justo por ellos (los servidores dan la ruta nodo a nodo)
+    const chk=g;let len=0;for(let i=1;i<g.length;i++)len+=dist(g[i-1],g[i]);
+    if(len<3)continue;
+    const ix=ways.push({chk,len,mid:g[Math.floor((g.length-1)/2)]})-1;
+    for(const k of new Set(chk.map(p=>gkey(p[0],p[1])))){let l=idx.get(k);if(!l)idx.set(k,l=[]);l.push(ix)}
+  }
+  gradas={ways,idx,base:j.base||null};gradasV++;
+}
+fetch('gradas.json').then(r=>r.ok?r.json():null).then(j=>{gradasLoad(j);if(gradas)appLog('gradas',{n:gradas.ways.length,base:gradas.base});
+  if(route&&navOn){applyGradas(route);paintRoute(route)}}).catch(()=>{});
+// distancia (m) de p al segmento a-b y qué fracción del segmento
+function segDist(p,a,b){const kx=Math.cos(rad(p[0]))*111320,ky=110540,ax=(a[1]-p[1])*kx,ay=(a[0]-p[0])*ky,dx=(b[1]-a[1])*kx,dy=(b[0]-a[0])*ky,l=dx*dx+dy*dy;
+  const t=l?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/l)):0;return[Math.hypot(ax+t*dx,ay+t*dy),t]}
+function routeSegIdx(r){const m=new Map(),P=r.pts;
+  for(let i=0;i+1<P.length;i++){const n=Math.max(1,Math.ceil(dist(P[i],P[i+1])/100));
+    for(let k=0;k<=n;k++){const key=gkey(P[i][0]+(P[i+1][0]-P[i][0])*k/n,P[i][1]+(P[i+1][1]-P[i][1])*k/n);let l=m.get(key);if(!l)m.set(key,l=[]);if(l[l.length-1]!==i)l.push(i)}}
+  return m}
+// lo más cerca que pasa la ruta de p: {d, at = metros desde el inicio}
+function nearOnRoute(p,r,si){const a=Math.floor(p[0]/GCELL),b=Math.floor(p[1]/GCELL);let best={d:1e9,at:0};const seen=new Set();
+  for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(const i of si.get((a+x)+','+(b+y))||[]){if(seen.has(i))continue;seen.add(i);
+    const [d,t]=segDist(p,r.pts[i],r.pts[i+1]);if(d<best.d)best={d,at:r.cum[i]+t*(r.cum[i+1]-r.cum[i])}}
+  return best}
+function applyGradas(r){
+  if(!r||!r.pts||r.pts.length<2||!r.cum)return r;
+  const mine=Object.keys(gradasMio);
+  if(!gradas&&!mine.length)return r;
+  const ver=gradasV+':'+gradasMioV;if(r._gv===ver)return r;r._gv=ver;
+  if(r.stepsSrv===undefined)r.stepsSrv=r.stepsM;   // lo que dijo el servidor de rutas (null = OSRM: no sabe)
+  const si=routeSegIdx(r),hits=[],P=q=>q.split(',').map(Number);
+  const no=mine.filter(q=>!gradasMio[q][0]).map(P);
+  if(gradas){const cells=new Set();
+    for(const k of si.keys()){const [a,b]=k.split(',').map(Number);for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)cells.add((a+x)+','+(b+y))}
+    const cand=new Set();for(const k of cells)for(const ix of gradas.idx.get(k)||[])cand.add(ix);
+    for(const ix of cand){const w=gradas.ways[ix];
+      if(no.some(q=>dist(q,w.mid)<25))continue;   // tú dijiste que aquí no hay gradas
+      if(!w.chk.every(p=>nearOnRoute(p,r,si).d<3))continue;
+      hits.push({lat:w.mid[0],lon:w.mid[1],at:nearOnRoute(w.mid,r,si).at,len:w.len})}}
+  for(const q of mine){if(!gradasMio[q][0])continue;const p=P(q),n=nearOnRoute(p,r,si);if(n.d<15&&!hits.some(h=>Math.abs(h.at-n.at)<30))hits.push({lat:p[0],lon:p[1],at:n.at,len:10,mine:1})}
+  hits.sort((x,y)=>x.at-y.at);
+  // las dos gradas de un mismo puente (subir y bajar) son un solo aviso
+  const pts=[];for(const h of hits){const l=pts[pts.length-1];if(l&&h.at-l.at<120){l.len+=h.len}else pts.push({...h})}
+  const m=Math.round(hits.reduce((a,h)=>a+h.len,0));
+  r.stepsPts=pts;r.stepsOsm=m;
+  r.stepsM=r.stepsSrv==null?(gradas||m?m:null):Math.max(r.stepsSrv,m);
+  return r;
+}
 function refineOsm(r){
   if(!r||!r.pts||r.pts.length<2||!getIdx().size)return r;
   const P=r.pts,C=r.cum,have=i=>!!cellGet(Math.floor(P[i][0]/CELL)+','+Math.floor(P[i][1]/CELL));
@@ -1814,7 +1893,7 @@ async function plan(){
   if(wantsPark(to)&&!parkKnown(to))findPark(to).then(v=>{if(v&&seq===planSeq&&!navOn&&to)plan()});
   const habit=hb?brouterTrack(a,dst,hb.via.map(([lat,lon])=>({lat,lon}))).then(r=>Object.assign(r,{label:'Tu ruta habitual',habit:true,measured:hb.secs||null})):tf?brouterTrack(a,dst,tf.via).then(r=>Object.assign(r,{label:tf.rev?'Por donde viniste':'Tu camino',habit:true})):Promise.reject();
   // las rutas se muestran apenas llegan (no se espera al servidor más lento ni a las ciclovías de OSM)
-  const reqs=[habit,brouter(a,dst,'max',0),brouter(a,dst,'safety',0),brouter(a,dst,'safety',1),brouter(a,dst,'trekking',0),osrm(a,dst)];
+  const reqs=[habit,brouter(a,dst,'max',0),brouter(a,dst,'safety',0),brouter(a,dst,'safety',1).then(r=>Object.assign(r,{label:'Segura alternativa'})),brouter(a,dst,'trekking',0),osrm(a,dst)];
   const t0=Date.now();let list=[],pending=reqs.length,shown=false,timer=null;
   planPick=null;planMoved=false;
   const update=()=>{
@@ -1845,6 +1924,7 @@ let planPick=null,planMoved=false,planMore=false;
 // puntaje: más ciclovía vs. menos tiempo según lo que elijas priorizar; extra = segundos que se suman (p. ej. dar media vuelta)
 function scoreRoutes(list){
   const P=prioNow(),pt=picksTotal();
+  sigDensity(list);
   list.forEach(r=>{r.min=estMin(r)+Math.round((r.extra||0)/60)});
   const tmin=Math.min(...list.map(r=>r.min));
   list.forEach(r=>{const x=r.min/tmin,f=r.fit=streetFit(r);
@@ -1936,6 +2016,7 @@ const C_GREEN='#1fb855',C_ORANGE='#ff8000',C_PURPLE='#af52de';
 const svLink=(la,lo)=>`<a class="sv" href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${la.toFixed(6)},${lo.toFixed(6)}" target="_blank" rel="noopener">Ver en Street View ›</a>`;
 function paintRoute(r){
   segGroup.clearLayers();casing.setLatLngs(r.pts);
+  (r.stepsPts||[]).forEach(p=>L.marker([p.lat,p.lon],{icon:nodeIcon('dg')}).bindPopup(`<div class="pop"><b>Gradas</b><small>${p.mine?'Las marcaste tú.':'Escalera en OpenStreetMap.'} Con scooter tendrás que cargarlo.</small>${svLink(p.lat,p.lon)}</div>`).addTo(segGroup));
   if(!r.runs){plainLine.setLatLngs(r.pts);return}
   plainLine.setLatLngs([]);
   r.runs.forEach(x=>{
@@ -2035,6 +2116,8 @@ async function loadVoices(){
   if(NATIVE){try{voices=(await Voz.voices()).voices||[]}catch(e){voices=[]}}
   else if('speechSynthesis' in window)voices=speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang)).map(v=>{const s=v.voiceURI+' '+v.name;return{id:v.voiceURI,name:v.name,lang:v.lang,q:/premium/i.test(s)?'premium':/enhanced|mejorad/i.test(s)?'enhanced':'default',ref:v}});
   voices.sort((a,b)=>voiceRank(b)-voiceRank(a));
+  {const nm=v=>v.name.replace(/\s*\(.*\)/,''),c=voices.find(v=>v.id===voiceCfg.id),u=c&&voices.find(v=>v!==c&&nm(v)===nm(c)&&v.lang===c.lang&&({premium:2,enhanced:1}[v.q]||0)>({premium:2,enhanced:1}[c.q]||0));
+    if(u){appLog('voz-mejorada',{de:c.id,a:u.id});voiceCfg.id=u.id;store.set('voiceCfg',voiceCfg)}}
   renderVoices();
 }
 const curVoice=()=>voices.find(v=>v.id===voiceCfg.id)||voices[0]||null;
@@ -2054,7 +2137,7 @@ loadVoices();
 if(!NATIVE&&'speechSynthesis' in window)speechSynthesis.onvoiceschanged=loadVoices;
 // abreviaturas de calles de Lima, para que no las deletree
 const ABBR=[[/\bAv(da)?\.?(?=\s)/gi,'avenida'],[/\bJr\.?(?=\s)/gi,'jirón'],[/\bCa\.(?=\s)/gi,'calle'],[/\bCl\.(?=\s)/gi,'calle'],[/\bP(s)?je\.?(?=\s)/gi,'pasaje'],[/\bPza\.?(?=\s)/gi,'plaza'],[/\bPq\.?(?=\s)/gi,'parque'],[/\bUrb\.?(?=\s)/gi,'urbanización'],[/\bCdra\.?(?=\s)/gi,'cuadra'],[/\bMz\.?(?=\s)/gi,'manzana'],[/\bPte\.?(?=\s)/gi,'puente'],[/\bAA\.?\s?HH\.?(?=\s)/g,'asentamiento humano'],[/\bS\/\s?/g,'soles '],[/\bN[º°]\s?/g,'número ']];
-const speakable=t=>ABBR.reduce((s,[re,r])=>s.replace(re,r),String(t)).replace(/\blas 1(?=:| en punto)/g,'la 1').replace(/\s*\(.*?\)/g,'').replace(/ · /g,', ');
+const speakable=t=>ABBR.reduce((s,[re,r])=>s.replace(re,r),String(t)).replace(/(\d+)[.,](\d)\s*km\/h/g,(m,a,b)=>(b==='0'?a:a+' coma '+b)+' kilómetros por hora').replace(/km\/h/g,'kilómetros por hora').replace(/\bkm\b/g,'kilómetros').replace(/\blas 1(?=:| en punto)/g,'la 1').replace(/\s*\(.*?\)/g,'').replace(/ · /g,', ');
 let keepAudio=null,audioUnlocked=false,musicMode=store.get('musicMode',false);
 function renderMusic(){$('musicState').classList.toggle('on',!!musicMode);$('bMusicMode').setAttribute('aria-checked',!!musicMode)}
 renderMusic();
@@ -2075,8 +2158,9 @@ function unlockAudio(){
 }
 const stopKeepAudio=()=>{try{keepAudio&&keepAudio.pause()}catch(e){}};
 let sayTimer=null,vq=[],vBusy=false,lastSpoke=0;var lastSaid='';
-function say(t,{urgent=false,force=false}={}){
+function say(t,{urgent=false,force=false,imp=false}={}){
   if(muted&&!force)return;
+  if(navOn&&trip&&trip.libre&&!force&&!imp)return;   // modo libre: solo lo importante
   t=speakable(t);lastSpoke=Date.now();lastSaid=t;logEv('voz',t);
   if(NATIVE){
     if(urgent){vq=[];if(vBusy)Voz.stop().catch(()=>{})}
@@ -2295,7 +2379,12 @@ function onPos(p){
 startWatch();
 $('bLocate').onclick=()=>{if(NATIVE&&Date.now()-geoAt>5000){geoDenied=false;geoRestart('botón')}if(me){map.flyTo([me.lat,me.lon],Math.max(map.getZoom(),16),{duration:.7})}else{toast('Buscando tu ubicación…');startWatch()}};
 // si mueves el mapa con el dedo, se pone con el norte arriba (así el arrastre va en la dirección del dedo)
-map.on('dragstart',()=>{if(navOn||recOn){follow=false;rotExit();$('bRecenter').style.display='block'}});
+map.on('dragstart',()=>{if(navOn||recOn){follow=false;rotExit();$('bRecenter').style.display='block';clearTimeout(recT)}});
+// si lo dejas quieto 8 s, o si vuelves a encender la pantalla, se centra solo (antes había que tocar «Recentrar» cada vez)
+let recT=null;
+function autoCenter(ms){clearTimeout(recT);recT=setTimeout(()=>{if((navOn||recOn)&&!follow&&!document.hidden){appLog('recentrado-solo');$('bRecenter').onclick()}},ms)}
+map.on('dragend zoomend moveend',()=>{if((navOn||recOn)&&!follow)autoCenter(8000)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(navOn||recOn)&&!follow)autoCenter(300)});
 $('bRecenter').onclick=()=>{follow=true;$('bRecenter').style.display='none';rotEnter();if(shown){map.setZoom(17.5);followCam(shown)}};
 addEventListener('resize',()=>{if(rotActive){rotActive=false;$('map').classList.remove('rot');rotEnter()}});
 
@@ -2377,7 +2466,7 @@ function keepPartial(d){
 function startNav(){
   if(!route)return;
   unlockAudio();
-  navOn=true;depAt=null;route.min=estMin(route);follow=true;announced={};offCount=0;setGeo('nav');
+  navOn=true;pace=null;depAt=null;route.min=estMin(route);follow=true;announced={};offCount=0;setGeo('nav');
   const p0=route.pts[0];
   trip={start:Date.now(),dist:0,to:to.name,startAlong:null,maxAlong:0,lastT:null,lastPos:null,sigW:{},sigN:{},sigDone:{},bgGaps:0,pred:routeSecs(route,true),len0:route.len,rerouted:false,label:route.label,f:p0,t:[to.lat,to.lon],path:[]};
   picks[route.label]=(picks[route.label]||0)+1;store.set('picks',picks);
@@ -2385,7 +2474,7 @@ function startNav(){
   navShow();
   let msg='Vamos. Llegada estimada a las '+sayClock(Date.now()+route.min*60000)+'. ';
   if(route.runs){const r0=route.runs[0];msg+=r0.t==='cy'?`Empiezas por ${r0.q?'una posible ':''}ciclovía. `:r0.t==='walk'?`Empiezas por un tramo peatonal de ${sayDist(r0.to-r0.from)}. `:`Empiezas sin ciclovía, por la pista, durante ${sayDist(r0.to-r0.from)}. `}
-  if(route.man[0])msg+='Luego, '+route.man[0].t.toLowerCase()+'.';
+  if(route.man[0])msg+='Luego, '+lc1(route.man[0].t)+'.';
   // scooter: con cuánta batería llegas y si alcanza para volver
   if(vehicle==='scooter'&&battNowPct()!=null){
     const e=energy(route,scoNow()),now=battNowPct(),arr=Math.max(0,Math.round(now-e.pct));
@@ -2411,7 +2500,7 @@ function finishNav(arrived){
   $('panel').style.display='';$('fab').style.display=$('bSet').style.display='';
   document.getElementById('meEl')?.classList.remove('nav');
   if(trip){
-    const T=trip;if(!arrived&&me&&dist([me.lat,me.lon],T.t)<150)arrived=true;   // terminar a mano a <150 m del destino también es llegar
+    const T=trip;if(!arrived&&me&&dist([me.lat,me.lon],T.t)<(BIGPLACE.test(T.to||'')?450:150))arrived=true;   // terminar a mano a <150 m del destino también es llegar
     voteFrom(T);navOpts=null;
     const time=(Date.now()-T.start)/1000,prog=T.startAlong!=null?T.maxAlong-T.startAlong:0,d=Math.max(T.dist,prog);
     const save=d>500&&time>120;
@@ -2420,7 +2509,7 @@ function finishNav(arrived){
       decayLearn();
       // factor de la franja horaria: solo con viajes completos por la ruta planeada
       learnStreets(T.path,T.skips);learnTaste(T.votes);
-      if(arrived&&me&&me.acc<30&&dist([me.lat,me.lon],T.t)<350)learnArrive(T.t,[me.lat,me.lon]);
+      if(arrived&&me&&me.acc<30&&dist([me.lat,me.lon],T.t)<450)learnArrive(T.t,[me.lat,me.lon]);
       if(arrived&&!T.resumed&&(!T.rerouted||(T.len0&&Math.abs(d-T.len0)<T.len0*0.12)))todMsg=updateTod(T.start,time,T.pred);
     }
     saveLearn();
@@ -2674,7 +2763,7 @@ function doublesBack(r){
 // que casi siempre te devolvía a la ruta original aunque ya fueras por otro camino.
 // Si no sigues lo que propone, no insiste: descarta las medias vueltas, prueba seguir por donde vas y habla menos (trip.ign).
 async function reroute(){
-  const now=Date.now(),T=trip;if(now-lastRecalc<(T&&T.ign>=2?30000:12000)||!me||!to||rerouting)return;lastRecalc=now;rerouting=true;
+  const now=Date.now(),T=trip;if(now-lastRecalc<(T&&T.ign>=5?60000:T&&T.ign>=2?30000:12000)||!me||!to||rerouting)return;lastRecalc=now;rerouting=true;
   const a={lat:me.lat,lon:me.lon},hd=me.spd>1.5&&heading!=null?heading:null;
   if(T){
     const n=nearestOnRoute([me.lat,me.lon]);
@@ -2684,6 +2773,7 @@ async function reroute(){
     let i=Math.min(n.i+1,route.pts.length-1);(T.skips||(T.skips=[])).push(...cellsAlong(route.pts.slice(i),300));
   }
   const ign=T?T.ign:0;
+  if(ign>=3&&!T.libre){T.libre=true;logEv('modo-libre',true);say('Veo que vas por tu propio camino. Ya no te doy los giros. Sigo calculando tu llegada.',{imp:true})}
   if(!ign)say('Recalculando',{urgent:true});
   logEv('recalcula',{lat:+a.lat.toFixed(6),lon:+a.lon.toFixed(6),rumbo:hd==null?null:Math.round(hd),vel:me.spd,acc:Math.round(me.acc||0),ignoradas:ign});
   const tm=p=>Promise.race([p,new Promise((_,j)=>setTimeout(()=>j(new Error('tiempo')),9000))]);
@@ -2702,19 +2792,19 @@ async function reroute(){
   if(!cand.length){toast('Sin conexión para recalcular');logEv('recalcula-falla');return}
   cand.forEach(r=>{const sb=startsBackward(r,hd),lp=doublesBack(r);r.back=sb||lp;r.extra=(sb?60:0)+(lp?120:0)});   // dar media vuelta cuesta ~1 min y es incómodo
   const all=cand;
+  if(vehicle==='scooter'&&cand.some(r=>r.stepsM===0))cand=cand.filter(r=>!(r.stepsM>0));   // el scooter no sube gradas (va primero: mejor dar media vuelta que cargarlo)
   if(ign>=1&&cand.some(r=>!r.back))cand=cand.filter(r=>!r.back);   // ya no quisiste volver: no se vuelve a proponer
-  if(vehicle==='scooter'&&cand.some(r=>r.stepsM===0))cand=cand.filter(r=>!(r.stepsM>0));   // el scooter no sube gradas
   scoreRoutes(cand);
   // sin datos de ciclovía (OSRM) solo gana si es claramente mejor
   cand.forEach(r=>{if(!r.runs)r.score-=0.15;if(r.back)r.score-=0.25;if(r.ahead)r.score+=Math.min(0.3,0.1*ign)});
   cand.sort((x,y)=>y.score-x.score);
   const r=cand[0];
-  logEv('nueva-ruta',{elegida:r.label,min:r.min,mediaVuelta:r.back,descartadas:all.length-cand.length,opciones:cand.map(c=>({label:c.label,min:c.min,mediaVuelta:c.back,cyc:c.cyc==null?null:Math.round(c.cyc*100),conocida:Math.round(c.fit.known*100),score:+c.score.toFixed(2)}))});
+  logEv('nueva-ruta',{elegida:r.label,min:r.min,mediaVuelta:r.back,descartadas:all.length-cand.length,conGradas:all.filter(c=>c.stepsM>0).length,opciones:cand.map(c=>({label:c.label,min:c.min,mediaVuelta:c.back,gradas:c.stepsM??null,cyc:c.cyc==null?null:Math.round(c.cyc*100),conocida:Math.round(c.fit.known*100),score:+c.score.toFixed(2)}))});
   if(trip){trip.rerouted=true;trip.sigN={};navOpts={list:cand,chosen:r,from:trip.path.length}}
   fixStop();route=r;routes=[r];sel=0;route.lastI=0;announced={};paintRoute(r);paintNodes(r);doneLine.setLatLngs([]);offCount=0;
   logRoute('recalculo',r);navSave(true);
   const eta=Date.now()+secsLeft(r.len)*1000;
-  if(ign<2||Math.abs(eta-(lastEta||0))>180000){say(`${ign===1?'Te sigo por donde vas':'Nueva ruta'}. Llegas a las ${sayClock(eta)}.`);lastEta=eta}
+  if(ign<2||Math.abs(eta-(lastEta||0))>300000){say(`${ign===1?'Te sigo por donde vas':'Nueva ruta'}. Llegas a las ${sayClock(eta)}.`);lastEta=eta}
 }
 let navOpts=null,lastEta=0;
 // ¿a cuál de las opciones se pareció lo que hiciste de verdad? Si fue una más rápida que la propuesta, te importa más el tiempo; si fue una con más ciclovía, al revés
@@ -2772,11 +2862,14 @@ let pace=null;
 function secsLeft(remain){
   if(!(route.len>0))return 0;
   const tot=planSecs(route);let s=tot*remain/route.len;
-  if(navOn&&pace&&pace.r===route){
-    const done=route.len-remain-pace.a,exp=tot*done/route.len,el=(Date.now()-pace.t)/1000;
-    if(done>600&&exp>60)s*=1+(Math.max(0.7,Math.min(1.35,el/exp))-1)*Math.min(0.8,done/3000);
-  }
-  return s;
+  return navOn&&pace?s*paceK(route.len-remain):s;
+}
+// 1 = vas como se calculó; 1,3 = 30% más lento. Lo aprendido en una ruta sigue valiendo en la siguiente (pace.k, con peso pace.w)
+function paceK(along){
+  if(!pace)return 1;let k=pace.k,w=pace.w;
+  const R=pace.r,done=R===route?along-pace.a:(pace.last||0)-pace.a,exp=planSecs(R)*done/R.len,el=((R===route?Date.now():pace.tl||pace.t)-pace.t)/1000;
+  if(done>300&&exp>45){const n=Math.max(0.7,Math.min(1.8,el/exp)),x=done/3000;k=(k*w+n*x)/(w+x);w=Math.min(1.5,w+x)}
+  pace.nk=k;pace.nw=w;return 1+(k-1)*Math.min(0.85,w);
 }
 function updateBottom(){
   if(!navOn||!route)return;
@@ -2834,8 +2927,9 @@ function navTick(){
   if(onRoute&&(heading==null||(Date.now()-gpsHdAt>5000&&!compass)))setHeading(n.brg);
   doneLine.setLatLngs(route.pts.slice(0,n.i+1).concat([n.pt]));doneLine.bringToFront();
   const remain=Math.max(0,route.len-n.along);lastNav={remain};
-  if(onRoute&&(!pace||pace.r!==route))pace={r:route,t:Date.now(),a:n.along};
+  if(onRoute){if(!pace||pace.r!==route){if(pace)paceK();pace={r:route,t:Date.now(),a:n.along,k:pace?pace.nk||1:1,w:pace?pace.nw||0:0}}pace.last=n.along;pace.tl=Date.now()}
   learnTick(n,raw);
+  if(trip&&trip.libre&&onRoute&&n.along>400){trip.libre=false;trip.ign=0;logEv('modo-libre',false);say('Ya estás en la ruta. Sigo con las indicaciones.')}
   // zoom según velocidad
   const v=liveSpeed();if(follow&&!document.hidden){const z=v>20?17:v>12?17.5:18;if(Math.abs(map.getZoom()-z)>.2)map.setZoom(z,{animate:true})}
   updateBottom();
@@ -2847,7 +2941,7 @@ function navTick(){
       const rel=heading==null?null:((bearing(raw,[dst.lat,dst.lon])-heading+540)%360)-180,ar=rel==null?0:Math.abs(rel);
       const side=rel==null?'':ar<35?', adelante':ar>145?', detrás de ti':rel>0?', a tu derecha':', a tu izquierda';
       navAng=rel||0;$('turn').innerHTML=arrowSvg(navAng);$('nDist').textContent=fmt(dd);$('nText').textContent='Tu destino está cerca'+side;$('nThen').style.display='none';$('lane').style.display='none';
-      if(!announced.cerca&&offCount>=2){announced.cerca=1;logEv('cerca',{d:Math.round(dd)});say(`Tu destino está a ${sayDist(dd)}${side}.`,{urgent:true})}
+      if(!announced.cerca&&offCount>=2){announced.cerca=1;logEv('cerca',{d:Math.round(dd)});say(`Tu destino está a ${sayDist(dd)}${side}.`,{urgent:true,imp:true})}
       return;
     }
     if(offCount>=3)reroute()}else offCount=0;
@@ -2855,7 +2949,7 @@ function navTick(){
   if(remain<25||dist(raw,[to.lat,to.lon])<30){
     $('turn').innerHTML=arrowSvg(null);$('nDist').textContent='Llegaste';$('nText').textContent=to.name;$('nThen').style.display='none';$('lane').style.display='none';
     navAng=null;
-    if(!announced.end){announced.end=1;const ad=arriveFor(to);say(ad.park?`Llegaste al estacionamiento. ${to.name} está a ${sayDist(ad.parkD)}`:'Has llegado a tu destino',{urgent:true});setTimeout(()=>finishNav(true),2500)}return;
+    if(!announced.end){announced.end=1;const ad=arriveFor(to);say(ad.park?`Llegaste al estacionamiento. ${to.name} está a ${sayDist(ad.parkD)}`:'Has llegado a tu destino',{urgent:true,imp:true});setTimeout(()=>finishNav(true),2500)}return;
   }
   // estado de ciclovía y avisos
   const k=runAt(n.along);
@@ -2874,13 +2968,16 @@ function navTick(){
         say(nx.t==='cy'?(cur.t==='walk'?`Ya puedes subir ${vehicle==='scooter'?'al scooter':'a la bici'}. `:'')+(nx.q?'Aquí debería haber ciclovía. Fíjate si está.':'Entra a la ciclovía.'):nx.t==='walk'?`Bájate ${vehicle==='scooter'?'del scooter':'de la bici'} y camina por la vereda.`:(cur.t==='walk'?`Ya puedes subir ${vehicle==='scooter'?'al scooter':'a la bici'}. Sigue por la pista con cuidado.`:'Termina la ciclovía. Ten cuidado con los autos.'),{urgent:true})}
     }
   }
+  // gradas adelante (solo pasa si no hubo otra ruta sin gradas)
+  (route.stepsPts||[]).forEach((p,ix)=>{const kk='gr'+ix;if(announced[kk]||p.at<n.along-10||p.at>n.along+Math.max(150,v/3.6*15))return;announced[kk]=1;
+    say(`Atención: en ${sayDist(Math.max(20,p.at-n.along))} hay gradas.${vehicle==='scooter'?' Tendrás que cargar el scooter.':''}`,{urgent:true,imp:true})});
   // rampas / vías rápidas
   (route.dangerPts||[]).forEach((p,ix)=>{const kk='dg'+ix;if(announced[kk]||dist(raw,[p.lat,p.lon])>=Math.max(90,v/3.6*10))return;
     if(p.at==null){let bd=1e9;route.pts.forEach((q,i)=>{const d=dist(q,[p.lat,p.lon]);if(d<bd){bd=d;p.at=route.cum[i]}})}
     if(p.at<n.along-10||p.at>n.along+200)return;   // ya quedó atrás, o pasas cerca pero todavía no te toca
     announced[kk]=1;
     // por donde ya pasaste varias veces basta un aviso corto
-    if(rideN(p.lat,p.lon)>=3)say('Cuidado, rampa adelante.');else say('Atención: adelante hay una rampa o vía rápida. Si no es seguro, bájate y cruza a pie.',{urgent:true})});
+    if(rideN(p.lat,p.lon)>=3)say('Cuidado, rampa adelante.');else say('Atención: adelante hay una rampa o vía rápida. Si no es seguro, bájate y cruza a pie.',{urgent:true,imp:true})});
   // cruces
   if(route.nodes){
     // los semáforos por donde ya pasaste muchas veces no se anuncian; los cruces sin semáforo, siempre
@@ -2888,36 +2985,36 @@ function navTick(){
     if(nx){const dn=nx.at-n.along,kk='x'+Math.round(nx.at);
       const turnNear=route.man.some(m=>Math.abs(m.at-nx.at)<40);
       if(dn<=Math.max(60,v/3.6*8)&&dn>15&&!announced[kk]&&!turnNear){announced[kk]=1;
-        say(nx.kind==='signal'?'Semáforo adelante.':'Cruce sin semáforo adelante. Mira a ambos lados.')}}
+        say(nx.kind==='signal'?'Semáforo adelante.':'Cruce sin semáforo adelante. Mira a ambos lados.',{imp:nx.kind!=='signal'})}}
   }
   // próximo giro
   const ni=route.man.findIndex(m=>m.at>n.along+3);
   const next=route.man[ni];
   // con la pantalla apagada ayuda saber que vas bien: aviso cada ~4 min sin indicaciones
   if(voiceCfg.progress&&Date.now()-lastSpoke>240000&&remain>800&&(!next||next.at-n.along>500)){
-    say(`Vas bien. ${next?`Sigue ${sayDist(next.at-n.along)} hasta el próximo giro. `:''}Faltan ${sayDist(remain)}, llegas a las ${sayClock(Date.now()+secsLeft(remain)*1000)}.`)}
+    say(`Vas bien. ${next&&!(trip&&trip.libre)?`Sigue ${sayDist(next.at-n.along)} hasta el próximo giro. `:''}Faltan ${sayDist(remain)}, llegas a las ${sayClock(Date.now()+secsLeft(remain)*1000)}.`,{imp:true})}
   if(!next){navAng=0;$('turn').innerHTML=arrowSvg(0);$('nDist').textContent=fmt(remain);$('nText').textContent='Sigue hasta el destino';$('nThen').style.display='none';return}
   const d=next.at-n.along;
   navAng=next.ang;$('turn').innerHTML=arrowSvg(next.ang);$('nDist').textContent=fmt(d);$('nText').textContent=next.t;
   const after=route.man[ni+1];
-  if(after&&after.at-next.at<150){$('nThen').style.display='block';$('nThen').innerHTML=`Luego <b style="color:#fff">${esc(after.t.toLowerCase())}</b>`}else $('nThen').style.display='none';
+  if(after&&after.at-next.at<150){$('nThen').style.display='block';$('nThen').innerHTML=`Luego <b style="color:#fff">${esc(lc1(after.t))}</b>`}else $('nThen').style.display='none';
   layoutNav();
   const key=Math.round(next.at);
   const far=Math.max(150,v/3.6*15);
-  const then=after&&after.at-next.at<80?` y luego ${after.t.toLowerCase()}`:'';
-  if(d<=far+60&&d>far-60&&!announced[key+'f']){announced[key+'f']=1;say(`En ${sayDist(d)}, ${next.t.toLowerCase()}`)}
+  const then=after&&after.at-next.at<80?` y luego ${lc1(after.t)}`:'';
+  if(d<=far+60&&d>far-60&&!announced[key+'f']){announced[key+'f']=1;say(`En ${sayDist(d)}, ${lc1(next.t)}`)}
   else if(d<=Math.max(25,v/3.6*4)&&!announced[key+'n']){announced[key+'n']=1;announced[key+'f']=1;say(next.t+then,{urgent:true})}
 }
 
 /* ---------- copia de seguridad de lo aprendido ---------- */
-const BACKUP_KEYS=['mapa','llegadas','battLog','semMio','devMode','autoRec','calles','gusto','favs','trips','learn','sigs','tod','picks','tracks','zones','batt','battReads','odo','prio','rotOn','speedSel','vehicle','scoId','voiceCfg','showCyc','musicMode'];
+const BACKUP_KEYS=['mapa','llegadas','battLog','semMio','gradasMio','devMode','autoRec','calles','gusto','favs','trips','learn','sigs','tod','picks','tracks','zones','batt','battReads','odo','prio','rotOn','speedSel','vehicle','scoId','voiceCfg','showCyc','musicMode'];
 
 /* ---------- registro detallado de cada viaje (para revisar fallas y mejorar la app) ----------
    GPS segundo a segundo (precisión, velocidad, rumbo, altura), brújula, ruta y tramos, lo que dijo la voz,
    salidas de ruta, recálculos con sus opciones, 🚩 marcas, app en segundo plano y el clima.
    App: Archivos → En mi iPhone → CicloLima → registros (últimos 30). Web: los últimos 3 en el navegador.
    No va en la copia de seguridad ni en Preferences (es grande y no hace falta para aprender). */
-const LOG_DIR='registros',APP_VER='2026-12-16';
+const LOG_DIR='registros',APP_VER='2026-12-21';
 function logStart(kind){
   tlog={app:'CicloLima-registro',v:1,kind,start:Date.now(),fecha:new Date().toISOString(),veh:vehicle,sco:vehicle==='scooter'?scoId:null,
     nativa:NATIVE,ua:navigator.userAgent,pantalla:[innerWidth,innerHeight],prio,mapaGira:rotOn,bateria:vehicle==='scooter'?battEst():null,odometro:vehicle==='scooter'?odo[scoId]||0:null,
@@ -2982,7 +3079,7 @@ function appSnapshot(){
   alogSave();const peso={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),g=k.startsWith('cyc:')?'cyc:*':k;peso[g]=(peso[g]||0)+(localStorage.getItem(k)||'').length}
   return{app:'CicloLima-app',v:1,version:APP_VER,fecha:new Date().toISOString(),ua:navigator.userAgent,nativa:NATIVE,pantalla:[innerWidth,innerHeight,devicePixelRatio],
     ajustes:{vehicle,scoId,prio,speedSel,rotOn,showCyc,musicMode,devMode,autoRec,voiceCfg,muted,oscuro:matchMedia('(prefers-color-scheme: dark)').matches},
-    aprendido:{learn,tod,sem:sigWait(),semaforos:Object.keys(sigs).length,zonas:zoneCount(),calles:Object.keys(calles).length,gusto,picks,llegadas,caminos:tracks.map(t=>({f:t.f,t:t.t,n:t.n,secs:t.secs})),viajes:trips.slice(0,40),mapa:Object.keys(store.get('mapa',{})).length,semMio:Object.keys(semMio).length},
+    aprendido:{learn,tod,sem:sigWait(),semaforos:Object.keys(sigs).length,zonas:zoneCount(),calles:Object.keys(calles).length,gusto,picks,llegadas,caminos:tracks.map(t=>({f:t.f,t:t.t,n:t.n,secs:t.secs})),viajes:trips.slice(0,40),mapa:Object.keys(store.get('mapa',{})).length,semMio:Object.keys(semMio).length,gradasMio:Object.keys(gradasMio).length,gradasOsm:gradas?gradas.ways.length:null},
     bateria:{batt,battReads,battLog,odo,ahora:battEst(),porKm:vehicle==='scooter'?energy({len:1000,ascend:0},scoNow()).pct:null},
     voz:{ia:iaState,elegida:(curVoice()||{}).name||null,voces:voices.map(v=>[v.name,v.lang,v.q])},
     mapa:{tipo:baseOsm?'imagenes':'vectorial',zoom:map.getZoom(),listo:glMap?glMap.isStyleLoaded():null},
@@ -3131,19 +3228,27 @@ const cmdInstr=()=>'Eres el asistente de voz de CicloLima, una app para ir en bi
   '"buscar" = quiere ver lugares de un tipo ("lugar" = qué buscar, por ejemplo "café"); '+
   '"cuanto_falta" = pregunta cuánto le falta o a qué hora llega; "silencio" = quiere que la voz se calle; "voz" = quiere que la voz vuelva; '+
   '"repetir" = quiere que repitas lo último; "terminar" = quiere terminar el viaje; "grabar" = quiere grabar su viaje; "empezar" = acepta empezar la ruta (sí, vamos, dale); '+
+  '"hay_gradas", "no_hay_gradas" = avisa que donde está hay (o no hay) gradas o escaleras; '+
   (devMode?'"hay_ciclovia", "no_hay_ciclovia", "hay_semaforo", "no_hay_semaforo" = avisa lo que ve en la calle donde está ahora; ':'')+
   '"pregunta" = cualquier otra pregunta ("respuesta" = respuesta corta y útil en español, máximo 25 palabras, sin inventar datos de su viaje); "nada" = no se entiende.';
 const COMMENT_INSTR='Eres un compañero de ciclismo amable y directo. Con SOLO los datos que te doy, escribe un comentario sobre el viaje en español, tuteando, '+
-  'en 2 frases cortas (máximo 40 palabras en total). Di si fue más rápido o más lento de lo normal y una causa probable según los datos (por ejemplo el tiempo detenido o la hora). '+
+  'en 2 frases cortas (máximo 40 palabras en total). Habla siempre de «tú» y «tu»: nunca digas «mi» ni «yo». Redondea los números, sin decimales. Di si fue más rápido o más lento de lo normal y una causa probable según los datos (por ejemplo el tiempo detenido o la hora). '+
   'No inventes calles, lugares ni números que no estén en los datos. Sin emojis ni comillas.';
 
 // frases fijas: no necesitan Apple Intelligence
+let dudaQ=null,dudaT=0;
 function ruleCmd(raw){
   const s=' '+plain(raw)+' ';
+  if(/ (aqui|aca) no hay (gradas|escaleras|escalones) | (no|ya no) (tiene|hay) (gradas|escaleras) /.test(s))return{a:'nogradas'};
+  if(/ (aqui|aca|adelante|este puente) (hay|tiene) (unas |un |una )?(gradas|escaleras|escalones|puente) | puente (con|de) (gradas|escaleras) /.test(s))return{a:'gradas'};
   if(/ (aqui|aca) (no hay|ya no hay|termina|se termina|acaba|se acaba) (la |una )?ciclovia | (termina|se termina|acaba|se acaba) la ciclovia /.test(s))return{a:'nocyc'};
   if(/ (aqui|aca) (si )?(hay|empieza|comienza) (una |la )?ciclovia /.test(s))return{a:'cyc'};
+  // se cortó el comienzo («O ciclovía»): no se adivina, se pregunta
+  if(/^ (ya )?no hay (ciclovia|semaforo) $/.test(s))return{a:/semaforo/.test(s)?'nosem':'nocyc'};
+  if(/ (ciclovia|semaforo) $/.test(s)&&s.trim().split(' ').length<=3&&!/ (no|aqui|aca|busca|sin) /.test(s))return{a:'duda',q:/semaforo/.test(s)?'sem':'cyc'};
   if(/ (aqui|aca) no hay (ningun )?semaforo /.test(s))return{a:'nosem'};
   if(/ (aqui|aca) hay (un )?semaforo /.test(s))return{a:'sem'};
+  if(dudaQ&&Date.now()-dudaT<20000&&/^ (si|no)( hay)? /.test(s)){const q=dudaQ,no=/^ no/.test(s);dudaQ=null;return{a:(no?'no':'')+(q==='sem'?'sem':'cyc')}}
   if(/ (hasta aqui|listo|ya esta) /.test(s)&&devMode&&fix)return{a:'fixend'};
   {const m=s.match(/ bateria (?:[a-z]+ ){0,4}(\d{1,3}) ?%? | (?:llegue|estoy|quede|salgo|sali) con (?:el |un )?(\d{1,3}) ?%? /),v=m&&+(m[1]||m[2]);if(v>0&&v<=100)return{a:'batt',v}}
   if(/ (cuanta|como va la|como esta la|nivel de) bateria /.test(s))return{a:'battq'};
@@ -3195,6 +3300,14 @@ function voiceFix(t){
   fixTick(heading||0);store.set('mapa',mapa);
   reply(t==='cy'?'Anotado: aquí hay ciclovía. Cuando termine, dime: aquí no hay ciclovía.':'Anotado: aquí no hay ciclovía. Cuando vuelva, dime: aquí hay ciclovía.');
 }
+function voiceGradas(on){
+  if(!me||!(me.acc<40)){reply('Aún no tengo buena señal de GPS.');return}
+  for(const q in gradasMio){const [a,b]=q.split(',').map(Number);if(dist([a,b],[me.lat,me.lon])<25)delete gradasMio[q]}
+  gradasMio[me.lat.toFixed(5)+','+me.lon.toFixed(5)]=[on?1:0,new Date().toISOString().slice(0,10)];store.set('gradasMio',gradasMio);gradasMioV++;
+  logEv('gradas-voz',{lat:+me.lat.toFixed(6),lon:+me.lon.toFixed(6),hay:on});
+  if(route){applyGradas(route);paintRoute(route)}
+  reply(on?'Anotado: aquí hay gradas. Con el scooter ya no te mando por aquí.':'Anotado: aquí no hay gradas.');
+}
 function voiceSem(on){
   if(!me||!(me.acc<40)){reply('Aún no tengo buena señal de GPS.');return}
   for(const q in semMio){const [a,b]=q.split(',').map(Number);if(dist([a,b],[me.lat,me.lon])<25)delete semMio[q]}
@@ -3236,7 +3349,10 @@ function runCmd(c,raw){
   switch(c.a){
     case 'cyc':return voiceFix('cy');
     case 'nocyc':return voiceFix('st');
+    case 'duda':{dudaQ=c.q;dudaT=Date.now();const q=c.q==='sem'?'¿Hay o no hay semáforo aquí? Toca el micrófono y di sí o no.':'¿Hay o no hay ciclovía aquí? Toca el micrófono y di sí o no.';return reply(q)}
     case 'fixend':fixStop();return reply('Listo, guardado.');
+    case 'gradas':return voiceGradas(true);
+    case 'nogradas':return voiceGradas(false);
     case 'sem':return voiceSem(true);
     case 'nosem':return voiceSem(false);
     case 'eta':return reply(etaText());
@@ -3263,7 +3379,7 @@ async function handleVoice(text){
   const j=iaJSON(await ia(cmdInstr(),`${ctx}\nEl ciclista dijo: "${text}"`));
   if(!j||!j.accion)return runCmd({a:'nada'},text);
   const A={ir:'go',buscar:'buscar',cuanto_falta:'eta',silencio:'mute',voz:'unmute',repetir:'repeat',terminar:'end',grabar:'rec',empezar:'start',pregunta:'say',
-    hay_ciclovia:'cyc',no_hay_ciclovia:'nocyc',hay_semaforo:'sem',no_hay_semaforo:'nosem'};
+    hay_ciclovia:'cyc',no_hay_ciclovia:'nocyc',hay_semaforo:'sem',no_hay_semaforo:'nosem',hay_gradas:'gradas',no_hay_gradas:'nogradas'};
   let cmd={a:A[plain(j.accion).replace(/ /g,'_')]||'nada'};const lugar=String(j.lugar||'').trim();
   if(cmd.a==='go'||cmd.a==='buscar'){const p=plain(lugar);
     if(/^(mi |la )?casa$/.test(p))cmd={a:'go',k:'home'};else if(/^(el |mi )?(trabajo|oficina|chamba)$/.test(p))cmd={a:'go',k:'work'};else if(lugar)cmd.q=lugar.slice(0,60);else cmd.a='nada'}
@@ -3274,9 +3390,9 @@ async function handleVoice(text){
 async function voiceCmd(){
   if(!NATIVE){toast('El asistente de voz funciona en la app del iPhone',3000,'speaker');return}
   if(listening){try{await Voz.stopListen()}catch(e){}return}
-  listening=true;document.body.classList.add('oyendo');$('listen').hidden=false;$('listenT').textContent='Te escucho…';
+  listening=true;document.body.classList.add('oyendo');$('listen').hidden=false;$('listenT').textContent=NATIVE?'Abriendo el micrófono…':'Te escucho…';
   vq=[];try{await Voz.stop()}catch(e){}
-  if(!micL)try{micL=await Voz.addListener('escucha',e=>{if(listening&&e&&e.text)$('listenT').textContent=e.text})}catch(e){}
+  if(!micL)try{micL=await Voz.addListener('escucha',e=>{if(!listening||!e)return;if(e.listo)$('listenT').textContent='Habla ahora…';else if(e.text)$('listenT').textContent=e.text})}catch(e){}
   let text='',err=null;
   try{const r=await Voz.listen({lang:'es-PE',maxSecs:8});text=String((r&&r.text)||'').trim()}catch(e){err=String((e&&e.message)||e);logEv('mic-falla',{err,detalle:(e&&e.code)||null})}
   listening=false;document.body.classList.remove('oyendo');pumpVoice();

@@ -12,6 +12,8 @@ on:
       - capacitor.config.json
       - icon-512.png
       - icon-1024.png
+      - gradas.json
+      - ciclovias-fotos.json
       - native/**
       - scripts/**
       - .github/workflows/ios.yml

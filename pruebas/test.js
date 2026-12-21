@@ -27,8 +27,11 @@ const brouterJson = { type: 'FeatureCollection', features: [{ type: 'Feature', p
 const OVP = { elements: [], calls: 0 };
 // ciclovías vistas en fotos: en las pruebas, todo confirmado salvo que se diga otra cosa (FOT.json)
 const FOT = { json: null };
+// escaleras de OSM (gradas.json): ninguna salvo en la prueba de gradas (GRA.json)
+const GRA = { json: null };
 const celdas = pts => { const o = new Set(); for (let i = 1; i < pts.length; i++) for (let k = 0; k <= 40; k++) { const f = k / 40; o.add(Math.round((pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f) * 2500) + ',' + Math.round((pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f) * 2500)); } return [...o].flatMap(c => c.split(',').map(Number)); };
 async function mockNet(page) {
+  await page.route(/gradas\.json/, r => r.fulfill({ json: GRA.json || { base: '2026-12-21', w: [] } }));
   await page.route(/ciclovias-fotos.json/, r => r.fulfill({ json: FOT.json || { meses: { '2025-07': celdas(PTS) }, extra: [], area: [-12.3, -77.2, -11.8, -76.8], revisado: '2026-12-06' } }));
   await page.route(/overpass-api\.de|maps\.mail\.ru|overpass\.kumi/, r => { OVP.calls++; r.fulfill({ json: { osm3s: { timestamp_osm_base: '2026-12-04T23:00:00Z' }, elements: OVP.elements }, headers: { 'access-control-allow-origin': '*' } }); });
   await page.route(/open-meteo/, r => r.fulfill({ json: { current: { temperature_2m: 20, precipitation: 0, wind_speed_10m: 10, wind_direction_10m: 200 } } }));
@@ -506,6 +509,7 @@ async function smart(browser) {
   const c1 = await card();
   ok('sugerencia: a las 8 desde Casa propone ir al Trabajo', /¿Vas a Trabajo\?/.test(c1) && /Sueles ir a esta hora/.test(c1), c1);
   ok('sugerencia: con tu tiempo real (32 min) y la hora de llegada', /~32 min · llegas/.test(c1), c1);
+  ok('sugerencia: también deja solo grabar', /solo grabar/.test(c1) && await page.locator('#prRec').isVisible(), c1);
   await page.click('#prGo'); await page.waitForSelector('#bGo', { timeout: 10000 });
   ok('sugerencia: al tocarla arma la ruta al Trabajo', /Huawei/.test(await page.inputValue('#to')) && !(await page.locator('#predict').isVisible()));
   await page.click('[data-clr="to"]'); await page.clock.runFor(300);
@@ -621,13 +625,15 @@ async function vozT(browser) {
 }
 
 const mejoras = require('./mejoras.js')({ mockNet, ok, setPg, closeSet, HOME, END, PTS, REPO });
+const gradasT = require('./gradas.js')({ mockNet, ok, HOME, END, PTS, REPO, GRA });
 
 (async () => {
   const only = process.argv[2];   // node pruebas/test.js mejoras → solo esa parte
   const browser = await chromium.launch({ channel: 'msedge' });
-  if (only) { try { await ({ mejoras, vozT, smart, native, web, crash, fotosT, slow })[only](browser); } catch (e) { ok(only + ' terminó sin excepción', false, e.message); } }
+  if (only) { try { await ({ mejoras, gradasT, vozT, smart, native, web, crash, fotosT, slow })[only](browser); } catch (e) { ok(only + ' terminó sin excepción', false, e.message); } }
   else {
   try { await mejoras(browser); } catch (e) { ok('prueba de mejoras terminó sin excepción', false, e.message); }
+  try { await gradasT(browser); } catch (e) { ok('prueba de gradas terminó sin excepción', false, e.message); }
   try { await vozT(browser); } catch (e) { ok('prueba de voz terminó sin excepción', false, e.message); }
   try { await smart(browser); } catch (e) { ok('prueba inteligente terminó sin excepción', false, e.message); }
   try { await native(browser); } catch (e) { ok('prueba app terminó sin excepción', false, e.message); }

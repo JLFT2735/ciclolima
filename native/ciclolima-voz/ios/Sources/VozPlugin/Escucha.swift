@@ -1,5 +1,6 @@
 import Foundation
 import AVFoundation
+import AudioToolbox
 import Speech
 import Capacitor
 #if canImport(FoundationModels)
@@ -14,6 +15,8 @@ final class Escucha {
     private var engine: AVAudioEngine?
     /// qué falló en cada intento, para el registro
     private(set) var detail = ""
+    /// el micrófono ya está abierto
+    var onReady: (() -> Void)?
     /// true mientras el micrófono está en uso: la voz de navegación no debe tocar la sesión de audio
     var active: Bool { return done != nil }
     private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -98,6 +101,8 @@ final class Escucha {
             step = "motor"
             eng.prepare()
             try eng.start()
+            AudioServicesPlaySystemSound(1113)   // tono corto: ya puedes hablar (sirve con el iPhone guardado)
+            onReady?()
             ready()
         } catch {
             let ns = error as NSError
@@ -197,6 +202,7 @@ extension VozPlugin {
         let lang = call.getString("lang") ?? "es-PE"
         let maxSecs = call.getDouble("maxSecs") ?? 8
         DispatchQueue.main.async {
+            Escucha.shared.onReady = { [weak self] in self?.notifyListeners("escucha", data: ["listo": true]) }
             Escucha.shared.start(lang: lang, maxSecs: maxSecs, partial: { [weak self] t in
                 self?.notifyListeners("escucha", data: ["text": t])
             }, done: { text, err in

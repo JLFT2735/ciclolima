@@ -18,13 +18,13 @@ module.exports = ({ mockNet, ok, setPg, closeSet, HOME, END, PTS, REPO }) => asy
     const log = window.__log = { spoken: [], files: [], shares: 0 }; window.__heard = [];
     const at = t => new Date(t).getTime();
     const trips = [{ to: 'Huawei', time: 1796, dist: 8450, date: at('2026-12-16T08:58:00-05:00'), veh: 'scooter', label: 'Tu ruta habitual', fLat: -12.2, fLon: -77.0, tLat: -12.21, tLon: -77.01 }];
-    const prefs = { vehicle: '"scooter"', scoId: '"grin"', devMode: 'true', odo: '{"grin":8.45}', trips: JSON.stringify(trips),
+    const prefs = { vehicle: '"scooter"', scoId: '"grin"', devMode: 'true', voiceCfg: '{"id":"compact.Paulina","rate":1,"progress":true}', odo: '{"grin":8.45}', trips: JSON.stringify(trips),
       battReads: JSON.stringify([{ t: at('2026-12-16T08:28:00-05:00'), pct: 100, sco: 'grin', km: 0 }]),
       tod: JSON.stringify({ 'scooter:am': { n: 5, r: 1.4, l: [1.4, 1.4, 1.4] }, 'scooter:dia': { n: 5, r: 1, l: [1, 1, 1] } }) };
     const px = o => new Proxy(o, { get: (t, k) => k in t ? t[k] : k === 'then' ? undefined : async () => ({ files: [], keys: [], voices: [], remove() {} }) });
     const plugins = { Preferences: { keys: async () => ({ keys: Object.keys(prefs) }), get: async ({ key }) => ({ value: prefs[key] ?? null }), set: async ({ key, value }) => { prefs[key] = value; } },
       Share: px({ share: async () => { log.shares++; } }), Filesystem: px({ writeFile: async o => { log.files.push(o); return { uri: 'file:///x/' + o.path }; } }),
-      Voz: px({ speak: async o => { log.spoken.push(o.text); }, aiStatus: async () => ({ ok: false, why: '' }), addListener: async () => ({ remove: async () => {} }),
+      Voz: px({ voices: async () => ({ voices: [{ id: 'compact.Paulina', name: 'Paulina', lang: 'es-MX', q: 'default' }, { id: 'enhanced.Paulina', name: 'Paulina (mejorada)', lang: 'es-MX', q: 'enhanced' }] }), speak: async o => { log.spoken.push(o.text); }, aiStatus: async () => ({ ok: false, why: '' }), addListener: async () => ({ remove: async () => {} }),
         listen: async () => { const t = window.__heard.shift(); if (t === 'FALLA') { const e = new Error('No se pudo usar el micrófono'); e.code = '1:formato CicloLima 2 [BluetoothHFP]'; throw e; } return { text: t || '' }; } }),
       BackgroundGeolocation: { addWatcher: async (opt, cb) => { window.__geoCb = cb; return 'w1'; }, removeWatcher: async () => {} } };
     window.Capacitor = { isNativePlatform: () => true, registerPlugin: n => plugins[n] };
@@ -39,6 +39,7 @@ module.exports = ({ mockNet, ok, setPg, closeSet, HOME, END, PTS, REPO }) => asy
   await page.goto('file:///' + REPO + '/www/index.html'); await page.clock.runFor(1500);
   await send(HOME, 0); await page.clock.runFor(500);
 
+  ok('voz: usa la versión mejorada del mismo locutor', (await ls('voiceCfg')).id === 'enhanced.Paulina', JSON.stringify(await ls('voiceCfg')));
   // batería: el viaje de hoy ya aparece; escribir la llegada calibra
   await setPg(page, 'veh');
   const bh = await txt('#battHist');
@@ -99,6 +100,28 @@ module.exports = ({ mockNet, ok, setPg, closeSet, HOME, END, PTS, REPO }) => asy
   await talk('batería 55');
   ok('voz: «batería 55» la anota', /Anotado: batería 55 por ciento/.test(await spoken()) && (await ls('battReads')).slice(-1)[0].pct === 55, (await spoken()).slice(-80));
 
+  // «O ciclovía»: se cortó el comienzo → pregunta, y «no» lo resuelve
+  await talk('O ciclovía');
+  ok('voz: si se cortó la frase, pregunta en vez de adivinar', /¿Hay o no hay ciclovía aquí\?/.test(await spoken()), (await spoken()).slice(-90));
+  await talk('No');
+  ok('voz: «no» responde la duda', (await page.clock.runFor(21000), (await ls('alog')).filter(e => e[1] === 'voz-cmd').slice(-1)[0][2].a) === 'nocyc');
+  await page.evaluate(() => { const f = document.getElementById('lane'); if (f) f.click(); });
+  // va por su propio camino: deja de dar giros
+  await send(HOME, 0); await wait(3);
+  await page.fill('#to', 'mall'); await page.locator('#to').press('Enter'); await wait(8);
+  await page.click('#sug li >> nth=0'); await wait(14);
+  await page.click('#bGo'); await wait(1);
+  await page.click('#bsFull'); await wait(3);
+  ok('batería: un toque para «cargado al 100%»', (await ls('battReads')).slice(-1)[0].pct === 100);
+  for (let i = 0; i < 60; i++) { await page.clock.runFor(4000); await send([HOME[0] + 0.0012 + i * 0.00003, HOME[1] + 0.001 + i * 0.00002]); await page.waitForTimeout(15); }
+  const sl = await spoken();
+  ok('recálculo: si vas por tu camino, lo dice una vez y se calla', (sl.match(/Veo que vas por tu propio camino/g) || []).length === 1 && !/Gira|Nueva ruta/.test(sl.split('propio camino')[1]), sl.slice(-260));
+  // mover el mapa: vuelve solo
+  await page.mouse.move(200, 450); await page.mouse.down(); await page.mouse.move(120, 380, { steps: 5 }); await page.mouse.up(); await page.clock.runFor(300);
+  const v1 = await page.locator('#bRecenter').isVisible(); await page.clock.runFor(9500);
+  ok('mapa: se centra solo a los 8 s', v1 && !(await page.locator('#bRecenter').isVisible()), String(v1));
+  await page.click('#bEnd'); await wait(4); await page.click('#sumOk'); await wait(2);
+
   // registro de toda la app
   await page.evaluate(() => { dispatchEvent(new ErrorEvent('error', { message: 'error de prueba' })); }); await wait(2);
   await setPg(page, 'logs'); await cap('registro-app');
@@ -106,7 +129,7 @@ module.exports = ({ mockNet, ok, setPg, closeSet, HOME, END, PTS, REPO }) => asy
   const al = await page.evaluate(() => { const f = window.__log.files.filter(f => /^ciclolima-app-/.test(f.path))[0]; return f && JSON.parse(f.data); });
   const ty = new Set(al ? al.sucesos.map(e => e[1]) : []);
   ok('registro de la app: errores, rutas, fotos, toques, estacionamiento, batería, salida', ['error', 'rutas', 'fotos', 'toque', 'estacionamiento', 'bateria-viaje', 'salida'].every(t => ty.has(t)), [...ty].join());
-  ok('registro de la app: estado y red', al && al.red['brouter.de'] && al.bateria.battLog.length === 2 && al.mapa && al.voz && al.version, al && Object.keys(al).join());
+  ok('registro de la app: estado y red', al && al.red['brouter.de'] && al.bateria.battLog.length >= 2 && al.mapa && al.voz && al.version, al && Object.keys(al).join());
   await closeSet(page);
   ok('mejoras: sin errores de JavaScript', errors.filter(e => !/error de prueba/.test(e)).length === 0, errors.join(' | '));
   await ctx.close();
