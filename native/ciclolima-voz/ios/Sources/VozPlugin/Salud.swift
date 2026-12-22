@@ -16,11 +16,22 @@ final class Salud {
         return s
     }
 
-    func permiso(_ fin: @escaping (Bool, String?) -> Void) {
+    /// ¿La firma con la que se instaló trae el permiso de Salud? (el perfil que puso Sideloadly en la app)
+    /// nil = no se sabe (no hay perfil). Registro del 22-dic: con Apple ID gratis, al tocar el interruptor no pasaba nada.
+    func permisoEnFirma() -> Bool? {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let d = try? Data(contentsOf: url) else { return nil }
+        return String(decoding: d, as: UTF8.self).contains("com.apple.developer.healthkit")
+    }
+
+    func permiso(_ fin0: @escaping (Bool, String?) -> Void) {
+        var listo = false
+        let fin: (Bool, String?) -> Void = { ok, err in DispatchQueue.main.async { if !listo { listo = true; fin0(ok, err) } } }
         guard HKHealthStore.isHealthDataAvailable() else { fin(false, "Este equipo no tiene la app Salud"); return }
-        store.requestAuthorization(toShare: nil, read: tipos) { ok, err in
-            DispatchQueue.main.async { fin(ok && err == nil, err?.localizedDescription) }
-        }
+        if permisoEnFirma() == false { fin(false, "firma: la instalación no trae el permiso de Salud"); return }
+        // si Salud no contesta, no se queda esperando para siempre
+        DispatchQueue.main.asyncAfter(deadline: .now() + 12) { fin(false, "Salud no respondió") }
+        store.requestAuthorization(toShare: nil, read: tipos) { ok, err in fin(ok && err == nil, err?.localizedDescription) }
     }
 
     /// [inicio ms, fin ms, valor, ¿del reloj?]

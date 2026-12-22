@@ -3458,10 +3458,16 @@ function renderSalud(){
 $('bSalud').onclick=async()=>{
   if(saludOn){saludOn=false;store.set('saludOn',false);renderSalud();return}
   if(!NATIVE||!Voz.saludPermiso){toast('Esto funciona en la app del iPhone',3000,'spark');return}
-  try{const r=await Voz.saludPermiso();if(r&&r.ok===false)throw new Error(r.error||'sin permiso');
-    saludOn=true;store.set('saludOn',true);renderSalud();toast('Listo: después de cada viaje aprendo de tu Apple Watch',3500,'spark');logEv('salud-permiso','ok')}
+  // 22-dic: con Apple ID gratis «no pasaba nada» al tocarlo → ahora siempre contesta algo (y a los 15 s como máximo)
+  toast('Pidiendo permiso a Salud…',15000,'spark');
+  try{const r=await Promise.race([Voz.saludPermiso(),new Promise((_,j)=>setTimeout(()=>j(new Error('Salud no respondió')),15000))]);
+    if(r&&r.ok===false)throw new Error(r.error||'sin permiso');
+    saludOn=true;store.set('saludOn',true);renderSalud();$('saludNote').dataset.err='';toast('Listo: después de cada viaje aprendo de tu Apple Watch',3500,'spark');logEv('salud-permiso','ok')}
   catch(e){const m=String((e&&e.message)||e);logEv('salud-permiso',m);
-    toast(/entitlement|autoriz|authoriz/i.test(m)?'Esta instalación no tiene permiso de Salud: instala CicloLima-salud.ipa con Sideloadly':'No se pudo abrir Salud: '+m,5000,'spark')}
+    const txt=/firma|entitlement/i.test(m)?'Tu Apple ID gratis no deja que la app lea Salud (Sideloadly quitó el permiso al instalar). Los avisos y los botones del reloj funcionan igual.'
+      :/no respondi/i.test(m)?'Salud no respondió. Probablemente la instalación no trae el permiso de Salud (Apple ID gratis).':'No se pudo abrir Salud: '+m;
+    toast(txt.split('.')[0]+'.',6000,'spark');
+    $('saludNote').textContent=txt;}
 };
 function saludGuardar(lg,name){
   if(!saludOn||!lg||!lg.fix||lg.fix.length<10||!(lg.fin-lg.start>120000))return;
