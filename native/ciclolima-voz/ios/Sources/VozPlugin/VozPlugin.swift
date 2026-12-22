@@ -31,7 +31,10 @@ public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate
         CAPPluginMethod(name: "siriReply", returnType: CAPPluginReturnPromise),
         // Apple Watch (Reloj.swift)
         CAPPluginMethod(name: "watchSend", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "watchStatus", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "watchStatus", returnType: CAPPluginReturnPromise),
+        // sensores del Apple Watch leídos de la app Salud (Salud.swift)
+        CAPPluginMethod(name: "saludPermiso", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "salud", returnType: CAPPluginReturnPromise)
     ]
 
     private let synth = AVSpeechSynthesizer()
@@ -65,6 +68,18 @@ public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate
 
     @objc func watchStatus(_ call: CAPPluginCall) {
         DispatchQueue.main.async { call.resolve(RelojPuente.shared.estado()) }
+    }
+
+    @objc func saludPermiso(_ call: CAPPluginCall) {
+        Salud.shared.permiso { ok, err in
+            if ok { call.resolve(["ok": true]) } else { call.reject(err ?? "Sin permiso para leer Salud") }
+        }
+    }
+
+    @objc func salud(_ call: CAPPluginCall) {
+        let desde = Date(timeIntervalSince1970: (call.getDouble("desde") ?? 0) / 1000)
+        let hasta = Date(timeIntervalSince1970: (call.getDouble("hasta") ?? 0) / 1000)
+        Salud.shared.leer(desde: desde, hasta: hasta) { call.resolve($0) }
     }
 
     @objc func siriReply(_ call: CAPPluginCall) {

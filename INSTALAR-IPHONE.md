@@ -60,17 +60,23 @@ Después, en CicloLima → **Voz → Locutor**, elige esa voz y toca **Probar vo
 
 Para rutas que ya conoces: toca **● Grabar viaje sin navegar**, bloquea la pantalla y pedalea. Al terminar, toca **Finalizar**. La app no te da indicaciones, pero aprende igual: tu velocidad en ciclovía y en pista, cuánto esperas en cada semáforo y cuánto tardas según la hora. Además guarda tu camino: la próxima vez que planees ese trayecto, te aparece como **"Tu ruta habitual"**, con indicaciones de giro.
 
-## Apple Watch
-La app del reloj viene dentro de CicloLima.ipa: Sideloadly la instala junto con la del iPhone.
-1. En el iPhone abre la app **Watch** → baja hasta **Apps disponibles** → CicloLima → **Instalar**.
-2. Solo la primera vez, en el reloj: **Ajustes → Privacidad y seguridad → Modo de desarrollador** → activar (se reinicia). Si no aparece, primero intenta abrir CicloLima en el reloj una vez.
-3. Abre CicloLima en el reloj y acepta **Movimiento** y **Salud** (pulso). Déjala abierta al empezar el viaje: mientras navegas o grabas sigue midiendo con la muñeca baja.
+## Apple Watch (gratis, sin instalar nada en el reloj)
+Con Apple ID gratis Sideloadly **quita la app del reloj** («Watch apps are currently supported for paid developer accounts only»). Por eso el reloj se usa de 3 formas que no necesitan instalar nada en él. Todo se configura en CicloLima → **Ajustes → Apple Watch**.
 
-En el reloj:
-- Ves el próximo giro, la distancia y a qué hora llegas. **Vibra en cada giro**: hacia abajo = izquierda, hacia arriba = derecha (un toque de aviso unos 200 m antes, dos al girar).
-- **Aquí SÍ / NO hay ciclovía**: corrige el mapa donde estás (como tocar el cartel en el iPhone). El botón grande se toca también con el **doble toque** (juntar índice y pulgar dos veces). Marca desde ahí hasta que toques el otro.
-- **Hay gradas**: la ruta del scooter ya no pasa por ahí.
-- Si con el scooter subes o bajas a pie casi sin avanzar, el reloj pregunta **«¿Subiste gradas aquí?»**.
+**1. Avisos en el reloj.** Con el **iPhone bloqueado**, los giros y las gradas llegan al reloj como notificación: vibra («⬅️ Pronto a la izquierda») y trae los botones **Aquí SÍ hay ciclovía**, **Aquí NO hay ciclovía** y **Hay gradas**. La primera vez toca **Permitir** notificaciones. (Con la pantalla del iPhone prendida, iOS no las pasa al reloj.)
+
+**2. Botones en la esfera (app Atajos).** Un toque y se anota donde estás, aunque el iPhone esté desbloqueado:
+1. En Ajustes → Apple Watch toca **Copiar enlace** de un botón (por ejemplo «Aquí NO hay ciclovía»).
+2. App **Atajos** → **+** → busca **Obtener contenido de URL** → pega el enlace.
+3. Arriba ponle el nombre («No hay ciclovía») → en **ⓘ** activa **Mostrar en Apple Watch**.
+4. Repite con «Aquí SÍ hay ciclovía» y «Hay gradas».
+5. En el reloj: mantén presionada la esfera → **Editar** → **Complicaciones** → **Atajos** → elige el atajo.
+
+Durante el viaje la app lo recibe en unos segundos, lo anota y te lo confirma (voz y notificación). El aviso pasa por ntfy.sh y solo lleva «cy», «st» o «gradas»: ni tu ubicación ni tu nombre.
+
+**3. Sensores del reloj (app Salud).** Instala **CicloLima-salud.ipa** en vez de CicloLima.ipa (trae el permiso de Salud) y en Ajustes → Apple Watch activa **Aprender de mi Apple Watch**. Después de cada viaje la app lee los pisos, pasos y pulso que midió el reloj: si subiste pisos a pie a mitad del camino, anota gradas ahí. Para más detalle, inicia en el reloj el entrenamiento **Ciclismo exterior**. Si Sideloadly da error con CicloLima-salud.ipa (el Apple ID gratis podría no permitir Salud), instala CicloLima.ipa: lo demás funciona igual.
+
+**4. El viaje en la Pila inteligente.** Gira la corona hacia arriba: el viaje aparece como Actividad en vivo. Si no, en el iPhone: app Watch → **Pila inteligente** → **Actividades en vivo**.
 
 ## Si algo falla
 

@@ -493,6 +493,7 @@ input[type=number]{-moz-appearance:textfield}
       <div class="group list">
         <button class="li nav" data-go="voz"><span class="sic" style="background:#ff2d55"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#fff"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></span><span class="lt">Voz y sonido</span><span class="det" id="det-voz"></span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <button class="li nav" data-go="veh"><span class="sic" style="background:#34c759"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16l4-8h5l3 8M10 8l4 8M9 5h3"/></svg></span><span class="lt">Vehículo y rutas</span><span class="det" id="det-veh"></span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button class="li nav" data-go="reloj"><span class="sic" style="background:#1c1c1e"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="3.5"/><path d="M9 6l.7-3h4.6l.7 3M9 18l.7 3h4.6l.7-3M12 9.5V12l1.6 1.2"/></svg></span><span class="lt">Apple Watch</span><span class="det" id="det-reloj"></span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
       <p class="label">Asistente de voz</p>
       <div class="group list">
@@ -571,6 +572,23 @@ input[type=number]{-moz-appearance:textfield}
         <button class="li" id="setHome"><span>Guardar el destino actual como Casa</span><span data-ic="house"></span></button>
         <button class="li" id="setWork"><span>Guardar el destino actual como Trabajo</span><span data-ic="work"></span></button>
       </div>
+    </div>
+  </div>
+
+  <div class="sp sub" data-page="reloj" aria-hidden="true">
+    <div class="sbar"><button class="sback" aria-label="Volver a Ajustes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Ajustes</button><b>Apple Watch</b><span></span></div>
+    <div class="sscroll">
+      <p class="muted" style="margin:4px 6px 12px">Sin instalar nada en el reloj (con Apple ID gratis no se puede): el reloj vibra en cada giro, tiene botones para corregir el mapa y la app aprende de sus sensores.</p>
+      <p class="label">1 · Avisos en el reloj</p>
+      <div class="group list"><div class="li" style="display:block"><span>Con el <b>iPhone bloqueado</b>, los giros y las gradas llegan al reloj como notificación: vibra y trae los botones «Aquí SÍ / NO hay ciclovía» y «Hay gradas». La primera vez la app te pide permiso para notificaciones: toca <b>Permitir</b>.</span></div></div>
+      <p class="label">2 · Botones en la esfera (app Atajos)</p>
+      <div class="group list" id="atajoBox"></div>
+      <p class="muted" style="margin:6px 6px 14px">Crea un atajo por botón: app <b>Atajos</b> → <b>+</b> → busca la acción <b>Obtener contenido de URL</b> → pega el enlace → arriba ponle el nombre (por ejemplo «No hay ciclovía») → en <b>ⓘ</b> activa <b>Mostrar en Apple Watch</b>. En el reloj: mantén presionada la esfera → <b>Editar</b> → <b>Complicaciones</b> → <b>Atajos</b> → elige el atajo. Durante el viaje, al tocarlo la app lo anota donde estás y te lo confirma. El aviso pasa por ntfy.sh y solo lleva «cy», «st» o «gradas»: ni tu ubicación ni tu nombre.</p>
+      <p class="label">3 · Sensores del reloj (app Salud)</p>
+      <div class="group list">
+        <button class="li" id="bSalud" role="switch"><span>Aprender de mi Apple Watch: pisos, pasos y pulso</span><span class="tg" id="saludState"></span></button>
+      </div>
+      <p class="muted" id="saludNote" style="margin:6px 6px 14px">Después de cada viaje la app lee de Salud lo que midió tu reloj. Si subiste pisos a pie a mitad del camino (cargando el scooter), anota ahí unas gradas y ya no te manda por ahí. Para más detalle, inicia en el reloj el entrenamiento «Ciclismo exterior». Todo queda en tu iPhone.</p>
     </div>
   </div>
 
@@ -2310,14 +2328,14 @@ function followCam(ll,animate=true){
   map.setView(c,z,{animate,duration:animate?.6:0,noMoveStart:true});
 }
 /* app nativa: 'idle' = solo con la app abierta; 'nav' = sigue en segundo plano y con la pantalla bloqueada */
-let geoMode=null,geoId=null,geoSeq=0,geoAt=Date.now(),geoWait=15000,geoDenied=false;
+let geoMode=null,geoId=null,geoSeq=0,geoAt=Date.now(),geoWait=15000,geoDenied=false,geoFresh=0;
 // si iOS recargó la app a mitad de un viaje, el GPS anterior quedó encendido y huérfano: se apaga
 if(NATIVE){const old=localStorage.getItem('geoId');if(old){localStorage.removeItem('geoId');Geo.removeWatcher({id:old}).catch(()=>{})}}
 async function setGeo(mode,force){
   if(!NATIVE){startWatch();return}
   if(mode===geoMode&&!force)return;
   if(mode!==geoMode)geoWait=15000;
-  geoMode=mode;geoAt=Date.now();const seq=++geoSeq;
+  geoMode=mode;geoAt=Date.now();geoFresh=0;const seq=++geoSeq;
   if(geoId){const id=geoId;geoId=null;Geo.removeWatcher({id}).catch(()=>{})}
   // stale:true y sin distancia mínima: si estás quieto igual llega tu posición
   // (antes se descartaba la última conocida y había que moverse 3 m: detenido, la app no te encontraba)
@@ -2329,7 +2347,9 @@ async function setGeo(mode,force){
       if(err){if(err.code==='NOT_AUTHORIZED'){geoDenied=true;showErr('Activa la ubicación: Ajustes → CicloLima → Ubicación → "Siempre" y "Ubicación exacta". Toca aquí para abrir Ajustes.');$('err').onclick=()=>{$('err').onclick=null;Geo.openSettings().catch(()=>{})}}return}
       if(!loc)return;
       const t=loc.time||Date.now(),old=Date.now()-t>15000;
-      if(!old){geoAt=Date.now();geoWait=15000;if(geoDenied){geoDenied=false;showErr('')}}
+      // registro del 22-dic: dentro de la oficina, cada reinicio daba UNA posición y luego nada → 10 reinicios cada 20 s.
+      // La espera vuelve a 15 s solo si siguen llegando posiciones (2 o más), no por la primera tras reiniciar
+      if(!old){geoAt=Date.now();if(++geoFresh>=2)geoWait=15000;if(geoDenied){geoDenied=false;showErr('')}}
       if(old&&(navOn||recOn||me))return;   // una posición vieja solo sirve para ubicar el mapa al abrir
       onPos({coords:{latitude:loc.latitude,longitude:loc.longitude,accuracy:loc.accuracy,speed:loc.speed,heading:loc.bearing},timestamp:t});
     });
@@ -3011,14 +3031,14 @@ function navTick(){
 }
 
 /* ---------- copia de seguridad de lo aprendido ---------- */
-const BACKUP_KEYS=['mapa','llegadas','battLog','semMio','gradasMio','devMode','autoRec','calles','gusto','favs','trips','learn','sigs','tod','picks','tracks','zones','batt','battReads','odo','prio','rotOn','speedSel','vehicle','scoId','voiceCfg','showCyc','musicMode'];
+const BACKUP_KEYS=['mapa','llegadas','battLog','semMio','gradasMio','devMode','autoRec','calles','gusto','favs','trips','learn','sigs','tod','picks','tracks','zones','batt','battReads','odo','prio','rotOn','speedSel','vehicle','scoId','voiceCfg','showCyc','musicMode','relojTema','atajosOn','saludOn'];
 
 /* ---------- registro detallado de cada viaje (para revisar fallas y mejorar la app) ----------
    GPS segundo a segundo (precisión, velocidad, rumbo, altura), brújula, ruta y tramos, lo que dijo la voz,
    salidas de ruta, recálculos con sus opciones, 🚩 marcas, app en segundo plano y el clima.
    App: Archivos → En mi iPhone → CicloLima → registros (últimos 30). Web: los últimos 3 en el navegador.
    No va en la copia de seguridad ni en Preferences (es grande y no hace falta para aprender). */
-const LOG_DIR='registros',APP_VER='2026-12-21';
+const LOG_DIR='registros',APP_VER='2026-12-22';
 function logStart(kind){
   tlog={app:'CicloLima-registro',v:1,kind,start:Date.now(),fecha:new Date().toISOString(),veh:vehicle,sco:vehicle==='scooter'?scoId:null,
     nativa:NATIVE,ua:navigator.userAgent,pantalla:[innerWidth,innerHeight],prio,mapaGira:rotOn,bateria:vehicle==='scooter'?battEst():null,odometro:vehicle==='scooter'?odo[scoId]||0:null,
@@ -3057,6 +3077,7 @@ async function logFinish(summary){
   const name=`viaje-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}-${lg.kind==='nav'?'navegacion':'grabado'}.json`;
   lastLogName=name;lastLog=lg;
   await logWrite(name,lg);
+  try{saludGuardar(lg,name)}catch(e){}
   renderLogs();
 }
 let lastLog=null;
@@ -3083,7 +3104,7 @@ function appSnapshot(){
   alogSave();const peso={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),g=k.startsWith('cyc:')?'cyc:*':k;peso[g]=(peso[g]||0)+(localStorage.getItem(k)||'').length}
   return{app:'CicloLima-app',v:1,version:APP_VER,fecha:new Date().toISOString(),ua:navigator.userAgent,nativa:NATIVE,pantalla:[innerWidth,innerHeight,devicePixelRatio],
     ajustes:{vehicle,scoId,prio,speedSel,rotOn,showCyc,musicMode,devMode,autoRec,voiceCfg,muted,oscuro:matchMedia('(prefers-color-scheme: dark)').matches},
-    aprendido:{learn,tod,sem:sigWait(),semaforos:Object.keys(sigs).length,zonas:zoneCount(),calles:Object.keys(calles).length,gusto,picks,llegadas,caminos:tracks.map(t=>({f:t.f,t:t.t,n:t.n,secs:t.secs})),viajes:trips.slice(0,40),mapa:Object.keys(store.get('mapa',{})).length,semMio:Object.keys(semMio).length,gradasMio:Object.keys(gradasMio).length,gradasOsm:gradas?gradas.ways.length:null},reloj:{conectado:reloj.ok,ultimo:reloj.last||null},
+    aprendido:{learn,tod,sem:sigWait(),semaforos:Object.keys(sigs).length,zonas:zoneCount(),calles:Object.keys(calles).length,gusto,picks,llegadas,caminos:tracks.map(t=>({f:t.f,t:t.t,n:t.n,secs:t.secs})),viajes:trips.slice(0,40),mapa:Object.keys(store.get('mapa',{})).length,semMio:Object.keys(semMio).length,gradasMio:Object.keys(gradasMio).length,gradasOsm:gradas?gradas.ways.length:null},reloj:{conectado:reloj.ok,ultimo:reloj.last||null,atajos:atajosOn,atajosRecibidos:atajo.n,salud:saludOn,saludPendientes:saludPend.length},
     bateria:{batt,battReads,battLog,odo,ahora:battEst(),porKm:vehicle==='scooter'?energy({len:1000,ascend:0},scoNow()).pct:null},
     voz:{ia:iaState,elegida:(curVoice()||{}).name||null,voces:voices.map(v=>[v.name,v.lang,v.q])},
     mapa:{tipo:baseOsm?'imagenes':'vectorial',zoom:map.getZoom(),listo:glMap?glMap.isStyleLoaded():null},
@@ -3236,7 +3257,7 @@ const cmdInstr=()=>'Eres el asistente de voz de CicloLima, una app para ir en bi
   (devMode?'"hay_ciclovia", "no_hay_ciclovia", "hay_semaforo", "no_hay_semaforo" = avisa lo que ve en la calle donde está ahora; ':'')+
   '"pregunta" = cualquier otra pregunta ("respuesta" = respuesta corta y útil en español, máximo 25 palabras, sin inventar datos de su viaje); "nada" = no se entiende.';
 const COMMENT_INSTR='Eres un compañero de ciclismo amable y directo. Con SOLO los datos que te doy, escribe un comentario sobre el viaje en español, tuteando, '+
-  'en 2 frases cortas (máximo 40 palabras en total). Habla siempre de «tú» y «tu»: nunca digas «mi» ni «yo». Redondea los números, sin decimales. Di si fue más rápido o más lento de lo normal y una causa probable según los datos (por ejemplo el tiempo detenido o la hora). '+
+  'en 2 frases cortas (máximo 40 palabras en total). Habla siempre de «tú» y «tu»: nunca digas «mi» ni «yo». Redondea los números, sin decimales. Di el Resultado y la Causa tal como vienen en los datos (ya están calculados): no los cambies ni inventes otra causa. '+
   'No inventes calles, lugares ni números que no estén en los datos. Sin emojis ni comillas.';
 
 // frases fijas: no necesitan Apple Intelligence
@@ -3319,7 +3340,9 @@ function markGradas(lat,lon,on,src){
    El reloj muestra el giro y la llegada, vibra en cada giro (izquierda ≠ derecha) y tiene botones «Aquí SÍ / NO hay ciclovía»
    (también con doble toque) y «Hay gradas»: corrigen «Mi mapa» igual que la voz, sin modo desarrollador.
    Cada 5 s manda sus sensores (muñeca, barómetro, pasos, pisos, actividad, pulso): van al registro del viaje y, si con
-   scooter subes o bajas a pie casi sin avanzar, pregunta en el reloj «¿Subiste gradas aquí?». */
+   scooter subes o bajas a pie casi sin avanzar, pregunta en el reloj «¿Subiste gradas aquí?».
+   Con Apple ID gratis Sideloadly quita la app del reloj: entonces Reloj.swift manda lo mismo como notificaciones del
+   iPhone (con el iPhone bloqueado salen en el reloj, vibran y traen los botones «SÍ / NO hay ciclovía» y «Hay gradas»). */
 const reloj={ok:false,last:0,key:'',text:'',t:0,hist:[],preg:null,askT:0,logT:0};
 function watchSend(d){if(!NATIVE||!Voz.watchSend)return;try{Voz.watchSend(d).catch(()=>{})}catch(e){}}
 function relojSync(force){
@@ -3332,14 +3355,18 @@ function relojSync(force){
 // «En 200 metros, gira…» = un toque de aviso; «Gira…» = dos toques
 function relojGiro(t){
   const m=/^(en [^,]+, )?(gira|mantente|dobla|toma)[^.]*?(izquierda|derecha)/i.exec(t);
-  if(m)watchSend({t:'giro',dir:/izq/i.test(m[3])?'izq':'der',pre:!!m[1]});
+  if(m)watchSend({t:'giro',dir:/izq/i.test(m[3])?'izq':'der',pre:!!m[1],text:t});
+  else if(/^Atención: .*gradas/.test(t))watchSend({t:'aviso',text:t});
 }
 function relojMsg(e){
   reloj.ok=true;reloj.last=Date.now();
   if(e.t==='marca'){
-    logEv('reloj-marca',{v:e.v,lat:me?+me.lat.toFixed(6):null,lon:me?+me.lon.toFixed(6):null});
-    if(e.v==='gradas'){if(me&&me.acc<40){markGradas(me.lat,me.lon,true,'reloj');reply('Anotado: aquí hay gradas.')}else reply('Aún no tengo buena señal de GPS.');return}
-    if(e.v==='cy'||e.v==='st'){voiceFix(e.v);if(route){paintRoute(route)}relojSync(true)}
+    const de=e.atajo?'atajo':e.notif?'notificacion':'app';
+    logEv('reloj-marca',{v:e.v,de,lat:me?+me.lat.toFixed(6):null,lon:me?+me.lon.toFixed(6):null});
+    const gps=me&&me.acc<40,conf=t=>{if(e.atajo||e.notif)watchSend({t:'aviso',text:t})},   // sin app del reloj: la confirmación llega como notificación
+      fin=e.v==='st'&&fix&&fix.t==='cy';
+    if(e.v==='gradas'){if(gps){markGradas(me.lat,me.lon,true,'reloj');reply('Anotado: aquí hay gradas.');conf('Anotado: aquí hay gradas.')}else{reply('Aún no tengo buena señal de GPS.');conf('Aún no tengo buena señal de GPS.')}return}
+    if(e.v==='cy'||e.v==='st'){voiceFix(e.v);if(route){paintRoute(route)}relojSync(true);conf(gps?(e.v==='cy'?'Anotado: aquí hay ciclovía.':fin?'Anotado: aquí termina la ciclovía.':'Anotado: aquí no hay ciclovía.'):'Aún no tengo buena señal de GPS.')}
     return;
   }
   if(e.t==='respuesta'){const p=reloj.preg;reloj.preg=null;if(!p||p.id!==e.id)return;
@@ -3365,6 +3392,119 @@ function relojSensores(e){
   watchSend({t:'pregunta',q:'¿Subiste gradas aquí?',id});
 }
 if(NATIVE)try{Voz.addListener('reloj',e=>{try{relojMsg(e||{})}catch(x){appLog('error',{reloj:String(x&&x.message)})}})}catch(e){}
+
+/* ---------- Botones del reloj con la app Atajos (gratis, sin app propia en el reloj) ----------
+   Cada atajo abre https://ntfy.sh/<tema>/publish?message=cy|st|gradas. Durante el viaje la app revisa ese tema cada 4 s
+   y lo anota donde estás. El tema es al azar y propio de tu iPhone; el mensaje no lleva ubicación ni nombre. */
+const ATAJOS=[['st','Aquí NO hay ciclovía'],['cy','Aquí SÍ hay ciclovía'],['gradas','Hay gradas']];
+let relojTema=store.get('relojTema',null),atajosOn=store.get('atajosOn',false);
+const atajo={t0:null,since:null,busy:false,n:0,err:0};
+function temaReloj(){
+  if(!relojTema){const a=new Uint8Array(12);crypto.getRandomValues(a);relojTema='cl-'+Array.from(a,b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('');store.set('relojTema',relojTema)}
+  return relojTema;
+}
+const atajoUrl=v=>`https://ntfy.sh/${temaReloj()}/publish?message=${v}`;
+function renderAtajos(){
+  const b=$('atajoBox');if(!b)return;
+  b.innerHTML=`<button class="li" id="bAtajosOn" role="switch"><span>Escuchar los botones del reloj durante el viaje</span><span class="tg${atajosOn?' on':''}"></span></button>`+
+    ATAJOS.map(([v,l])=>`<button class="li" data-atajo="${v}"><span class="lab"><span>${l}</span></span><span style="color:var(--blue,#007aff)">Copiar enlace</span></button>`).join('')+
+    (atajo.n?`<div class="li"><span>Botones recibidos</span><span>${atajo.n}</span></div>`:'');
+  $('bAtajosOn').setAttribute('aria-checked',atajosOn);
+  if($('det-reloj'))$('det-reloj').textContent=[atajosOn&&'botones',saludOn&&'Salud'].filter(Boolean).join(' · ');
+}
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){}
+  try{if(NATIVE&&Share){await Share.share({text:t});return true}}catch(e){}
+  return false;
+}
+document.addEventListener('click',async e=>{
+  if(e.target.closest('#bAtajosOn')){atajosOn=!atajosOn;store.set('atajosOn',atajosOn);renderAtajos();return}
+  const a=e.target.closest('[data-atajo]');if(!a)return;
+  const u=atajoUrl(a.dataset.atajo),ok=await copyText(u);
+  if(!atajosOn){atajosOn=true;store.set('atajosOn',true)}
+  renderAtajos();toast(ok?'Enlace copiado: pégalo en la acción «Obtener contenido de URL» de Atajos':u,4000,'spark');
+});
+async function atajoPoll(){
+  if(!atajosOn||!relojTema||!(navOn||recOn)||atajo.busy)return;
+  const t0=tlog?tlog.start:null;
+  if(t0!==atajo.t0){atajo.t0=t0;atajo.since=String(Math.floor((t0||Date.now())/1000)-5)}   // solo los de este viaje
+  atajo.busy=true;
+  try{
+    const r=await fetch(`https://ntfy.sh/${relojTema}/json?poll=1&since=${encodeURIComponent(atajo.since)}`,{cache:'no-store'});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const txt=await r.text();atajo.err=0;
+    for(const line of txt.split('\n')){
+      if(!line.trim())continue;let m;try{m=JSON.parse(line)}catch(x){continue}
+      if(!m||m.event!=='message')continue;atajo.since=m.id;
+      const v=String(m.message||'').trim().toLowerCase();
+      if(!['cy','st','gradas'].includes(v))continue;
+      atajo.n++;relojMsg({t:'marca',v,atajo:1});
+    }
+  }catch(x){if(++atajo.err===3)logEv('red-falla',{host:'ntfy.sh',err:String(x&&x.message)})}
+  finally{atajo.busy=false}
+}
+setInterval(atajoPoll,4000);window.atajoUrl=atajoUrl;window.tripVerdict=tripVerdict;   // (para las pruebas)
+
+/* ---------- Sensores del Apple Watch a través de la app Salud (Salud.swift) ----------
+   El reloj guarda en Salud pisos subidos, pasos y pulso con su hora. Al terminar cada viaje se guarda tu recorrido
+   (solo en el iPhone) y, cuando Salud ya tiene los datos del reloj, se cruzan: pisos subidos a mitad del camino
+   y casi sin avanzar = gradas (cargaste el scooter) → se anotan como «Hay gradas». El resumen va al registro. */
+let saludOn=store.get('saludOn',false),saludPend=store.get('saludPend',[]);
+function renderSalud(){
+  if(!$('saludState'))return;
+  $('saludState').classList.toggle('on',saludOn);$('bSalud').setAttribute('aria-checked',saludOn);
+  renderAtajos();
+}
+$('bSalud').onclick=async()=>{
+  if(saludOn){saludOn=false;store.set('saludOn',false);renderSalud();return}
+  if(!NATIVE||!Voz.saludPermiso){toast('Esto funciona en la app del iPhone',3000,'spark');return}
+  try{const r=await Voz.saludPermiso();if(r&&r.ok===false)throw new Error(r.error||'sin permiso');
+    saludOn=true;store.set('saludOn',true);renderSalud();toast('Listo: después de cada viaje aprendo de tu Apple Watch',3500,'spark');logEv('salud-permiso','ok')}
+  catch(e){const m=String((e&&e.message)||e);logEv('salud-permiso',m);
+    toast(/entitlement|autoriz|authoriz/i.test(m)?'Esta instalación no tiene permiso de Salud: instala CicloLima-salud.ipa con Sideloadly':'No se pudo abrir Salud: '+m,5000,'spark')}
+};
+function saludGuardar(lg,name){
+  if(!saludOn||!lg||!lg.fix||lg.fix.length<10||!(lg.fin-lg.start>120000))return;
+  const fix=[];let last=-1e9;
+  for(const f of lg.fix){if(f[0]-last<5000||!(f[3]<50))continue;last=f[0];fix.push([lg.start+f[0],f[1],f[2],f[4]])}
+  saludPend=saludPend.filter(p=>Date.now()-p.fin<6*3600e3).slice(-5);
+  saludPend.push({name,start:lg.start,fin:lg.fin,veh:lg.veh,fix});store.set('saludPend',saludPend);
+  setTimeout(saludRevisar,90000);
+}
+let saludBusy=false;
+async function saludRevisar(){
+  if(!saludOn||!NATIVE||!Voz.salud||saludBusy||!saludPend.length)return;
+  saludBusy=true;
+  try{
+    for(const p of saludPend.slice()){
+      if(Date.now()-p.fin<60000)continue;
+      let d;try{d=await Voz.salud({desde:p.start-60000,hasta:p.fin+60000})}catch(e){logEv('salud-error',String((e&&e.message)||e));break}
+      const W=a=>(a||[]).filter(x=>x[3]),pisos=W(d.pisos),pasos=W(d.pasos),fc=(d.pulso||[]).map(x=>x[2]);
+      // los datos del reloj llegan a Salud con retraso: se espera hasta 6 h
+      if(!pisos.length&&!pasos.length&&!fc.length&&Date.now()-p.fin<6*3600e3)continue;
+      saludPend=saludPend.filter(x=>x!==p);store.set('saludPend',saludPend);
+      const res={pulsoProm:fc.length?Math.round(fc.reduce((a,b)=>a+b,0)/fc.length):null,pulsoMax:fc.length?Math.round(Math.max(...fc)):null,
+        pasos:Math.round(pasos.reduce((a,x)=>a+x[2],0)),pisos:Math.round(pisos.reduce((a,x)=>a+x[2],0)),entrenamiento:(d.entrenos||[]).length>0,gradas:[]};
+      const A=p.fix[0],B=p.fix[p.fix.length-1];
+      for(const s of pisos){
+        if(!(s[2]>=1))continue;
+        const tm=(s[0]+s[1])/2,near=p.fix.filter(f=>Math.abs(f[0]-tm)<45000);if(!near.length)continue;
+        const c=near.reduce((a,f)=>Math.abs(f[0]-tm)<Math.abs(a[0]-tm)?f:a);
+        if(dist([A[1],A[2]],[c[1],c[2]])<150||dist([B[1],B[2]],[c[1],c[2]])<150)continue;   // al salir o al llegar (edificio)
+        const sp=near.map(f=>f[3]).filter(v=>v!=null).sort((a,b)=>a-b),med=sp.length?sp[Math.floor(sp.length/2)]:null;
+        if(med!=null&&med>2.2)continue;                                                      // ibas rodando: no eran gradas
+        if(Object.keys(gradasMio).some(q=>{const [a,b]=q.split(',').map(Number);return dist([a,b],[c[1],c[2]])<40}))continue;
+        markGradas(c[1],c[2],true,'salud');res.gradas.push([+c[1].toFixed(5),+c[2].toFixed(5),s[2]]);
+      }
+      logEv('salud',{viaje:p.name,...res});
+      if(lastLog&&lastLogName===p.name){lastLog.salud=res;logWrite(lastLogName,lastLog)}
+      if(res.gradas.length)toast(`Aprendí de tu Apple Watch: subiste gradas en ${res.gradas.length===1?'1 lugar':res.gradas.length+' lugares'} del viaje. Ya no te mando por ahí.`,6000,'spark');
+    }
+  }finally{saludBusy=false}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(saludRevisar,3000)});
+setTimeout(saludRevisar,8000);
+renderSalud();
 function voiceSem(on){
   if(!me||!(me.acc<40)){reply('Aún no tengo buena señal de GPS.');return}
   for(const q in semMio){const [a,b]=q.split(',').map(Number);if(dist([a,b],[me.lat,me.lon])<25)delete semMio[q]}
@@ -3460,22 +3600,45 @@ async function voiceCmd(){
 $('bMic').onclick=voiceCmd;$('bMicHome').onclick=voiceCmd;$('listen').onclick=()=>{if(listening)Voz.stopListen().catch(()=>{});else $('listen').hidden=true};
 iaCheck();document.addEventListener('visibilitychange',()=>{if(!document.hidden)iaCheck()});
 
+/* resultado del viaje calculado con números (no lo adivina la IA): más rápido / más lento / normal y su causa */
+function tripVerdict(time,med,stopS,kmh,ls){
+  const m=Math.round(time/60),st=Math.round(stopS/60),fast=ls&&kmh>ls*1.08,slow=ls&&kmh<ls*0.92;
+  let k='normal',res,causa,texto;
+  if(med){const d=time-med,lim=Math.max(90,med*0.08);k=d<-lim?'rapido':d>lim?'lento':'normal';
+    const dm=Math.max(1,Math.round(Math.abs(d)/60));
+    res=k==='rapido'?`más rápido de lo normal (${dm} min menos)`:k==='lento'?`más lento de lo normal (${dm} min más)`:'lo normal en este trayecto';
+    texto=k==='rapido'?`Tardaste ${m} min, ${dm} menos que de costumbre.`:k==='lento'?`Tardaste ${m} min, ${dm} más que de costumbre.`:`Tardaste ${m} min, lo normal en este trayecto.`;
+  }else{res='primera vez que se registra este trayecto';texto=`Primera vez que registro este trayecto: ${m} min.`}
+  if(k==='lento')causa=st>=3?`estuviste detenido ${st} min en semáforos y paradas`:slow?`fuiste a ${Math.round(kmh)} km/h, menos que tu media de ${Math.round(ls)}`:'hubo más tráfico o desvíos';
+  else if(k==='rapido')causa=st<=1?'casi no te detuviste':fast?`fuiste a ${Math.round(kmh)} km/h, más que tu media de ${Math.round(ls)}`:'te tocaron mejores semáforos';
+  else causa=st>=3?`estuviste detenido ${st} min`:`fuiste a ${Math.round(kmh)} km/h`;
+  texto+=' '+causa.charAt(0).toUpperCase()+causa.slice(1)+'.';
+  return {k,res,causa,texto};
+}
 /* comentario del viaje: Apple Intelligence lo escribe con tus datos reales (solo con esos datos) */
 async function tripComment(o){
   const box=$('sumAI');box.hidden=true;box.innerHTML='';
-  if(!iaState.ok||!(o.d>=500)||!(o.time>=120))return;
+  if(!(o.d>=500)||!(o.time>=120))return;   // sin Apple Intelligence igual sale el texto fijo
   const prev=trips.filter(x=>realTrip(x)&&Math.abs(x.date-o.end)>5000&&(x.veh||'bike')===o.veh&&dist([x.fLat,x.fLon],o.f)<400&&dist([x.tLat,x.tLon],o.t)<400).map(x=>x.time).sort((a,b)=>a-b);
   const med=prev.length?prev[Math.floor(prev.length/2)]:null;
   let stopS=0;const P=o.pts||[];
   for(let i=1;i<P.length;i++){const dt=(P[i][2]-P[i-1][2])/1000,dd=dist([P[i-1][0],P[i-1][1]],[P[i][0],P[i][1]]);if(dt>8&&dd/dt<0.8)stopS+=dt}
-  const kmh=o.d/o.time*3.6,ls=learnedSpeed();
+  const kmh=o.d/o.time*3.6,ls=learnedSpeed(),v=tripVerdict(o.time,med,stopS,kmh,ls);
   const data=[`Destino: ${o.to||'sin nombre'}`,`Salida: ${clock(o.start)} (${TOD_LABEL[todKey(o.start)]})`,`Tiempo: ${Math.round(o.time/60)} min`,
     `Distancia: ${(o.d/1000).toFixed(1)} km`,`Velocidad media: ${kmh.toFixed(1)} km/h`+(ls?` (tu media de siempre: ${ls.toFixed(1)} km/h)`:''),
     `Tiempo detenido (semáforos y paradas): ${Math.round(stopS/60)} min`,
-    med?`Este trayecto sueles hacerlo en ${Math.round(med/60)} min (${prev.length} viajes); tu mejor tiempo: ${Math.round(prev[0]/60)} min`:'Es la primera vez que la app registra este trayecto'].join('\n');
+    med?`Este trayecto sueles hacerlo en ${Math.round(med/60)} min (${prev.length} viajes); tu mejor tiempo: ${Math.round(prev[0]/60)} min`:'Es la primera vez que la app registra este trayecto',
+    `Resultado (ya calculado, no lo cambies): ${v.res}`,`Causa (ya calculada, no la cambies): ${v.causa}`].join('\n');
   const t=await ia(COMMENT_INSTR,data,20000);
-  if(!t||$('sumSheet').style.display!=='flex')return;
-  const clean=String(t).replace(/["*#]/g,'').replace(/\s+/g,' ').trim().slice(0,400);
+  if($('sumSheet').style.display!=='flex')return;
+  let clean=t?String(t).replace(/["*#]/g,'').replace(/\s+/g,' ').trim().slice(0,400):'';
+  // registro del 22-dic: la IA dijo «más rápido… por la ausencia de tiempo detenido» y luego «más lento porque no hubo tiempo
+  // detenido». Si contradice lo calculado, se usa el texto fijo
+  const pl=plain(clean);
+  if(!clean||(v.k!=='rapido'&&/mas rapido/.test(pl))||(v.k!=='lento'&&/mas lento/.test(pl))||(/(ausencia|sin|no hubo|nada de) (de )?tiempo detenido/.test(pl)&&v.k==='lento')){
+    if(t)logEv('ia-descartada',{dijo:clean.slice(0,160),es:v.k});
+    clean=v.texto;
+  }
   box.innerHTML=ic('spark',16,'tipi')+' '+esc(clean);box.hidden=false;
   say(clean);
 }
