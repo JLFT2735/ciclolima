@@ -235,3 +235,11 @@ Estas notas estaban en la memoria local de Claude Code. En la otra laptop no exi
 - Con scooter, en el plan y al recalcular, las rutas con gradas se quitan si hay otra sin gradas (al recalcular, antes que las medias vueltas: mejor volver que cargar el scooter). Si todas tienen, la tarjeta dice «Tiene gradas», el mapa las marca y en marcha avisa «en 100 metros hay gradas. Tendrás que cargar el scooter».
 - **Voz** (en cualquier modo, es seguridad): «aquí hay gradas / escaleras / puente con gradas» y «aquí no hay gradas» (`gradasMio`, va en el respaldo). Lo tuyo manda sobre OSM.
 - Pruebas: `pruebas/gradas.js` (`node pruebas/test.js gradasT`).
+
+## u) Apple Watch (21-dic-2026)
+- Pedido: usar los sensores del Apple Watch Series 11 para saber qué estás haciendo, y poder decir desde el reloj si hay o no ciclovía.
+- **App del reloj** (`native/watch/CicloLimaWatch.swift`, SwiftUI, watchOS 10+): giro, distancia, llegada; vibra distinto a la izquierda y a la derecha; botones «Aquí SÍ / NO hay ciclovía» (el principal es lo contrario de lo que dice el mapa y responde al doble toque) y «Hay gradas».
+- **Sensores**, resumen cada 5 s al iPhone: muñeca (vibración del piso, giro del brazo, posición), barómetro (sube/baja), pasos y pisos, actividad (bici / caminando / quieto) y pulso con un entrenamiento de ciclismo si Salud lo permite (si no, sesión extendida para seguir con la muñeca baja). Van al registro del viaje (`tlog.reloj`) y al de la app (`reloj`, cada 30 s).
+- Si con scooter subes o bajas ≥3 m (o 1 piso) con ≥12 pasos en ~20 s sin avanzar, pregunta en el reloj «¿Subiste gradas aquí?»; «Sí» → `gradasMio`.
+- Puente: `Reloj.swift` (WatchConnectivity) en VozPlugin, `watchSend` / `watchStatus`, evento `reloj`. Las marcas del reloj usan `voiceFix` / `markGradas` y no piden modo desarrollador.
+- Compilación: `add-widget.rb` agrega el target `CicloLimaWatch` (bundle `pe.ciclolima.app.watchkitapp`) en `App.app/Watch`; el workflow ya no fuerza `-sdk iphoneos`. Sin probar en el reloj real: Sideloadly con Apple ID gratis usa un ID de app más y Salud puede no tener permiso (el pulso sería lo único que falta).

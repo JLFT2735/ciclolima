@@ -28,12 +28,12 @@ module.exports = ({ mockNet, ok, HOME, END, PTS, REPO, GRA }) => async browser =
   await page.route(/routing\.openstreetmap\.de/, r => { osrmN++; r.fulfill({ json: osrmJson, headers: { 'access-control-allow-origin': '*' } }); });
   await page.clock.install({ time: new Date('2026-12-21T09:00:00-05:00') });
   await page.addInitScript(() => {
-    const log = window.__log = { spoken: [] }; window.__heard = [];
+    const log = window.__log = { spoken: [], watch: [] }; window.__ls = {}; window.__heard = [];
     const prefs = { vehicle: '"scooter"', scoId: '"grin"', voiceCfg: '{"id":"x","rate":1,"progress":true}' };
     const px = o => new Proxy(o, { get: (t, k) => k in t ? t[k] : k === 'then' ? undefined : async () => ({ files: [], keys: [], voices: [], remove() {} }) });
     const plugins = { Preferences: { keys: async () => ({ keys: Object.keys(prefs) }), get: async ({ key }) => ({ value: prefs[key] ?? null }), set: async ({ key, value }) => { prefs[key] = value; } },
       Share: px({}), Filesystem: px({}),
-      Voz: px({ voices: async () => ({ voices: [{ id: 'x', name: 'Paulina', lang: 'es-MX', q: 'enhanced' }] }), speak: async o => { log.spoken.push(o.text); }, aiStatus: async () => ({ ok: false, why: '' }), addListener: async () => ({ remove: async () => {} }),
+      Voz: px({ voices: async () => ({ voices: [{ id: 'x', name: 'Paulina', lang: 'es-MX', q: 'enhanced' }] }), speak: async o => { log.spoken.push(o.text); }, aiStatus: async () => ({ ok: false, why: '' }), addListener: async (n, cb) => { window.__ls[n] = cb; return { remove: async () => {} }; }, watchSend: async d => { log.watch.push(d); },
         listen: async () => ({ text: window.__heard.shift() || '' }) }),
       BackgroundGeolocation: { addWatcher: async (opt, cb) => { window.__geoCb = cb; return 'w1'; }, removeWatcher: async () => {} } };
     window.Capacitor = { isNativePlatform: () => true, registerPlugin: n => plugins[n] };
@@ -76,6 +76,29 @@ module.exports = ({ mockNet, ok, HOME, END, PTS, REPO, GRA }) => async browser =
   await talk('aquí no hay gradas');
   const gm2 = await ls('gradasMio');
   ok('gradas: «aquí no hay gradas» corrige lo marcado', /Anotado: aquí no hay gradas/.test(await spoken()) && Object.values(gm2).length === 1 && Object.values(gm2)[0][0] === 0, JSON.stringify(gm2));
+
+  // 5) Apple Watch: recibe la navegación, vibra en los giros, sus botones corrigen el mapa y sus sensores detectan gradas
+  const watch = () => page.evaluate(() => window.__log.watch);
+  const rel = d => page.evaluate(d => window.__ls.reloj(d), d);
+  let w = await watch();
+  ok('reloj: recibe la navegación (giro, distancia, llegada, carril)', w.some(d => d.t === 'nav' && d.on && d.text && d.eta && d.lane), JSON.stringify(w.slice(-1)));
+  await page.clock.runFor(8000); await send(PTS[20]); await wait(2);
+  await rel({ t: 'marca', v: 'gradas' }); await wait(2);
+  ok('reloj: «Hay gradas» se anota donde estás', Object.keys(await ls('gradasMio')).length === 2 && /Anotado: aquí hay gradas/.test(await spoken()), JSON.stringify(await ls('gradasMio')));
+  await rel({ t: 'marca', v: 'st' }); await wait(2);
+  ok('reloj: «Aquí NO hay ciclovía» corrige el mapa sin modo desarrollador', /Anotado: aquí no hay ciclovía/.test(await spoken()) && (await watch()).slice(-1)[0].lane === 'st', JSON.stringify((await watch()).slice(-1)));
+  await rel({ t: 'marca', v: 'cy' }); await wait(2);
+  for (let i = 21; i < 47; i++) { await page.clock.runFor(8000); await send(PTS[i]); }
+  await wait(3);
+  ok('reloj: vibra en los giros (izquierda)', (await watch()).some(d => d.t === 'giro' && d.dir === 'izq'), (await spoken()).slice(-300));
+  await send(PTS[47], 0.4); await wait(2);
+  for (let i = 0; i < 4; i++) { await rel({ t: 'sensores', vib: 0.3, pico: 1.2, giro: 2, alt: 1.1, pasos: 6, pisos: 0, act: 'camina', conf: 2, n: 125 }); await page.clock.runFor(5000); }
+  w = await watch(); const pq = w.filter(d => d.t === 'pregunta').slice(-1)[0];
+  ok('reloj: subir a pie sin avanzar → pregunta «¿Subiste gradas aquí?»', pq && /Subiste gradas/.test(pq.q), JSON.stringify(w.slice(-2)));
+  await rel({ t: 'respuesta', id: pq && pq.id, si: true }); await wait(2);
+  ok('reloj: «Sí» las guarda', Object.keys(await ls('gradasMio')).length === 3, JSON.stringify(await ls('gradasMio')));
+  await page.click('#bEnd'); await wait(4);
+  ok('reloj: al terminar se apaga', (await watch()).slice(-1)[0].on === false, JSON.stringify((await watch()).slice(-1)));
   ok('gradas: sin errores de JavaScript', errors.length === 0, errors.join(' | '));
   GRA.json = null;
   await ctx.close();

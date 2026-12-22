@@ -55,3 +55,37 @@ app_group = p.main_group.children.find { |g| g.respond_to?(:path) && g.path == '
 app.add_file_references([app_group.new_file('CicloSiri.swift')])
 p.save
 puts 'Atajos de Siri agregados'
+
+# app del Apple Watch (native/watch): va dentro de la app del iPhone en App.app/Watch/CicloLimaWatch.app
+p = Xcodeproj::Project.open(proj_path)
+app = p.targets.find { |t| t.name == 'App' }
+wdir = File.join(root, 'ios/App/CicloLimaWatch')
+FileUtils.mkdir_p(wdir)
+%w[CicloLimaWatch.swift Info.plist].each { |f| FileUtils.cp(File.join(root, 'native/watch', f), wdir) }
+wt = p.new_target(:application, 'CicloLimaWatch', :watchos, '10.0', nil, :swift)
+wg = p.main_group.new_group('CicloLimaWatch', 'CicloLimaWatch')
+wt.add_file_references([wg.new_file('CicloLimaWatch.swift')])
+wg.new_file('Info.plist')
+wt.build_configurations.each do |c|
+  s = c.build_settings
+  s['PRODUCT_BUNDLE_IDENTIFIER'] = 'pe.ciclolima.app.watchkitapp'   # tiene que empezar con el de la app del iPhone
+  s['PRODUCT_NAME'] = '$(TARGET_NAME)'
+  s['INFOPLIST_FILE'] = 'CicloLimaWatch/Info.plist'
+  s['GENERATE_INFOPLIST_FILE'] = 'NO'
+  s['SDKROOT'] = 'watchos'
+  s['SUPPORTED_PLATFORMS'] = 'watchos watchsimulator'
+  s['WATCHOS_DEPLOYMENT_TARGET'] = '10.0'
+  s['TARGETED_DEVICE_FAMILY'] = '4'
+  s['SWIFT_VERSION'] = '5.0'
+  s['SKIP_INSTALL'] = 'YES'
+  s['LD_RUNPATH_SEARCH_PATHS'] = ['$(inherited)', '@executable_path/Frameworks']
+  s['ASSETCATALOG_COMPILER_APPICON_NAME'] = ''
+end
+wembed = app.new_copy_files_build_phase('Embed Watch Content')
+wembed.symbol_dst_subfolder_spec = :products_directory
+wembed.dst_path = '$(CONTENTS_FOLDER_PATH)/Watch'
+wbf = wembed.add_file_reference(wt.product_reference, true)
+wbf.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
+app.add_dependency(wt)
+p.save
+puts 'App del Apple Watch agregada'

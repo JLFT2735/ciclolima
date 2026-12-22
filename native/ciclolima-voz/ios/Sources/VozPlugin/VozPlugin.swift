@@ -28,7 +28,10 @@ public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate
         CAPPluginMethod(name: "stopListen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "aiStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ai", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "siriReply", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "siriReply", returnType: CAPPluginReturnPromise),
+        // Apple Watch (Reloj.swift)
+        CAPPluginMethod(name: "watchSend", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "watchStatus", returnType: CAPPluginReturnPromise)
     ]
 
     private let synth = AVSpeechSynthesizer()
@@ -41,6 +44,8 @@ public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate
     override public func load() {
         synth.delegate = self
         synth.usesApplicationAudioSession = true
+        RelojPuente.shared.onMessage = { [weak self] m in self?.notifyListeners("reloj", data: m) }
+        RelojPuente.shared.activar()
         NotificationCenter.default.addObserver(forName: Notification.Name("CicloSiri"), object: nil, queue: .main) { [weak self] n in
             guard let self = self, let box = n.object as? NSObject else { return }
             let id = UUID().uuidString
@@ -51,6 +56,17 @@ public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate
     }
 
     /// la página contesta un pedido de Siri; Siri lo dice por los AirPods
+    /// manda al reloj la navegación, un giro (vibra), una pregunta o un aviso
+    @objc func watchSend(_ call: CAPPluginCall) {
+        var d: [String: Any] = [:]
+        for (k, v) in call.options { if let k = k as? String, !(v is NSNull) { d[k] = v } }
+        DispatchQueue.main.async { RelojPuente.shared.enviar(d); call.resolve() }
+    }
+
+    @objc func watchStatus(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { call.resolve(RelojPuente.shared.estado()) }
+    }
+
     @objc func siriReply(_ call: CAPPluginCall) {
         let id = call.getString("id") ?? "", text = call.getString("text") ?? ""
         DispatchQueue.main.async {

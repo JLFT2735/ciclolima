@@ -2159,6 +2159,7 @@ function unlockAudio(){
 const stopKeepAudio=()=>{try{keepAudio&&keepAudio.pause()}catch(e){}};
 let sayTimer=null,vq=[],vBusy=false,lastSpoke=0;var lastSaid='';
 function say(t,{urgent=false,force=false,imp=false}={}){
+  relojGiro(t);
   if(muted&&!force)return;
   if(navOn&&trip&&trip.libre&&!force&&!imp)return;   // modo libre: solo lo importante
   t=speakable(t);lastSpoke=Date.now();lastSaid=t;logEv('voz',t);
@@ -2836,11 +2837,13 @@ function liveState(){
   return {dist:$('nDist').textContent,text:$('nText').textContent,icon:liveIcon(navAng),eta:$('nEta').textContent,remain:`${fmt(remain)} · ${Math.max(1,Math.round(secs/60))} min`,lane:navLane,batt};
 }
 function liveBegin(dest){
+  setTimeout(()=>relojSync(true),300);
   if(!NATIVE||!Voz.liveStart)return;
   liveOn=true;liveKey='';liveT=Date.now();const st=liveState();liveText=st.text;
   try{Voz.liveStart({dest,...st}).then(()=>logEv('pantalla-bloqueo','ok')).catch(e=>{liveOn=false;logEv('pantalla-bloqueo','no: '+(e&&e.message))})}catch(e){liveOn=false}
 }
 function liveSync(){
+  relojSync();
   if(!liveOn)return;
   const st=liveState(),key=JSON.stringify(st),now=Date.now(),newText=st.text!==liveText;
   if(key===liveKey||(!newText&&now-liveT<2000))return;
@@ -2848,6 +2851,7 @@ function liveSync(){
   try{Voz.liveUpdate(st).catch(()=>{})}catch(e){}
 }
 function liveFinish(arrived){
+  watchSend({t:'nav',on:false,text:arrived?'Llegaste':'',dist:'',eta:'',icon:arrived?'flag.checkered':'bicycle',lane:''});reloj.key='';
   if(!liveOn)return;liveOn=false;
   try{(arrived?Voz.liveEnd({dist:'Llegaste',text:to?to.name:'',icon:'flag.checkered',eta:'',remain:trip?`${fmt(trip.dist)} en ${fmtDur((Date.now()-trip.start)/1000)}`:'',lane:'cy',batt:''}):Voz.liveEnd()).catch(()=>{})}catch(e){}
 }
@@ -3079,7 +3083,7 @@ function appSnapshot(){
   alogSave();const peso={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),g=k.startsWith('cyc:')?'cyc:*':k;peso[g]=(peso[g]||0)+(localStorage.getItem(k)||'').length}
   return{app:'CicloLima-app',v:1,version:APP_VER,fecha:new Date().toISOString(),ua:navigator.userAgent,nativa:NATIVE,pantalla:[innerWidth,innerHeight,devicePixelRatio],
     ajustes:{vehicle,scoId,prio,speedSel,rotOn,showCyc,musicMode,devMode,autoRec,voiceCfg,muted,oscuro:matchMedia('(prefers-color-scheme: dark)').matches},
-    aprendido:{learn,tod,sem:sigWait(),semaforos:Object.keys(sigs).length,zonas:zoneCount(),calles:Object.keys(calles).length,gusto,picks,llegadas,caminos:tracks.map(t=>({f:t.f,t:t.t,n:t.n,secs:t.secs})),viajes:trips.slice(0,40),mapa:Object.keys(store.get('mapa',{})).length,semMio:Object.keys(semMio).length,gradasMio:Object.keys(gradasMio).length,gradasOsm:gradas?gradas.ways.length:null},
+    aprendido:{learn,tod,sem:sigWait(),semaforos:Object.keys(sigs).length,zonas:zoneCount(),calles:Object.keys(calles).length,gusto,picks,llegadas,caminos:tracks.map(t=>({f:t.f,t:t.t,n:t.n,secs:t.secs})),viajes:trips.slice(0,40),mapa:Object.keys(store.get('mapa',{})).length,semMio:Object.keys(semMio).length,gradasMio:Object.keys(gradasMio).length,gradasOsm:gradas?gradas.ways.length:null},reloj:{conectado:reloj.ok,ultimo:reloj.last||null},
     bateria:{batt,battReads,battLog,odo,ahora:battEst(),porKm:vehicle==='scooter'?energy({len:1000,ascend:0},scoNow()).pct:null},
     voz:{ia:iaState,elegida:(curVoice()||{}).name||null,voces:voices.map(v=>[v.name,v.lang,v.q])},
     mapa:{tipo:baseOsm?'imagenes':'vectorial',zoom:map.getZoom(),listo:glMap?glMap.isStyleLoaded():null},
@@ -3302,12 +3306,65 @@ function voiceFix(t){
 }
 function voiceGradas(on){
   if(!me||!(me.acc<40)){reply('Aún no tengo buena señal de GPS.');return}
-  for(const q in gradasMio){const [a,b]=q.split(',').map(Number);if(dist([a,b],[me.lat,me.lon])<25)delete gradasMio[q]}
-  gradasMio[me.lat.toFixed(5)+','+me.lon.toFixed(5)]=[on?1:0,new Date().toISOString().slice(0,10)];store.set('gradasMio',gradasMio);gradasMioV++;
-  logEv('gradas-voz',{lat:+me.lat.toFixed(6),lon:+me.lon.toFixed(6),hay:on});
-  if(route){applyGradas(route);paintRoute(route)}
+  markGradas(me.lat,me.lon,on,'voz');
   reply(on?'Anotado: aquí hay gradas. Con el scooter ya no te mando por aquí.':'Anotado: aquí no hay gradas.');
 }
+function markGradas(lat,lon,on,src){
+  for(const q in gradasMio){const [a,b]=q.split(',').map(Number);if(dist([a,b],[lat,lon])<25)delete gradasMio[q]}
+  gradasMio[lat.toFixed(5)+','+lon.toFixed(5)]=[on?1:0,new Date().toISOString().slice(0,10)];store.set('gradasMio',gradasMio);gradasMioV++;
+  logEv('gradas-'+src,{lat:+lat.toFixed(6),lon:+lon.toFixed(6),hay:on});
+  if(route){applyGradas(route);paintRoute(route)}
+}
+/* ---------- Apple Watch (native/watch/CicloLimaWatch.swift ↔ Reloj.swift) ----------
+   El reloj muestra el giro y la llegada, vibra en cada giro (izquierda ≠ derecha) y tiene botones «Aquí SÍ / NO hay ciclovía»
+   (también con doble toque) y «Hay gradas»: corrigen «Mi mapa» igual que la voz, sin modo desarrollador.
+   Cada 5 s manda sus sensores (muñeca, barómetro, pasos, pisos, actividad, pulso): van al registro del viaje y, si con
+   scooter subes o bajas a pie casi sin avanzar, pregunta en el reloj «¿Subiste gradas aquí?». */
+const reloj={ok:false,last:0,key:'',text:'',t:0,hist:[],preg:null,askT:0,logT:0};
+function watchSend(d){if(!NATIVE||!Voz.watchSend)return;try{Voz.watchSend(d).catch(()=>{})}catch(e){}}
+function relojSync(force){
+  if(!NATIVE||!(navOn||recOn))return;
+  const st=liveState(),lane=fix?fix.t:st.lane,key=JSON.stringify(st)+lane,now=Date.now();
+  if(!force&&(key===reloj.key||(st.text===reloj.text&&now-reloj.t<3000)))return;
+  reloj.key=key;reloj.text=st.text;reloj.t=now;
+  watchSend({t:'nav',on:true,text:st.text,dist:st.dist,eta:st.eta,icon:st.icon,lane});
+}
+// «En 200 metros, gira…» = un toque de aviso; «Gira…» = dos toques
+function relojGiro(t){
+  const m=/^(en [^,]+, )?(gira|mantente|dobla|toma)[^.]*?(izquierda|derecha)/i.exec(t);
+  if(m)watchSend({t:'giro',dir:/izq/i.test(m[3])?'izq':'der',pre:!!m[1]});
+}
+function relojMsg(e){
+  reloj.ok=true;reloj.last=Date.now();
+  if(e.t==='marca'){
+    logEv('reloj-marca',{v:e.v,lat:me?+me.lat.toFixed(6):null,lon:me?+me.lon.toFixed(6):null});
+    if(e.v==='gradas'){if(me&&me.acc<40){markGradas(me.lat,me.lon,true,'reloj');reply('Anotado: aquí hay gradas.')}else reply('Aún no tengo buena señal de GPS.');return}
+    if(e.v==='cy'||e.v==='st'){voiceFix(e.v);if(route){paintRoute(route)}relojSync(true)}
+    return;
+  }
+  if(e.t==='respuesta'){const p=reloj.preg;reloj.preg=null;if(!p||p.id!==e.id)return;
+    logEv('reloj-respuesta',{q:p.q,si:!!e.si});
+    if(p.q==='gradas'&&e.si){markGradas(p.lat,p.lon,true,'reloj');watchSend({t:'aviso',text:'Anotado: ya no te mando por ahí.'})}
+    return;
+  }
+  if(e.t==='sensores')relojSensores(e);
+}
+function relojSensores(e){
+  if(tlog){const s=tlog.reloj||(tlog.reloj={n:0,pasos:0,pisos:0,sube:0,baja:0,aPieSeg:0,fcMax:0,fcProm:null,fcN:0,vib:0});
+    s.n++;s.pasos+=e.pasos||0;s.pisos+=e.pisos||0;if(e.alt>0)s.sube+=e.alt;else s.baja-=e.alt||0;if((e.pasos||0)>=6)s.aPieSeg+=5;s.vib=+(((s.vib*(s.n-1))+(e.vib||0))/s.n).toFixed(3);
+    if(e.fc){s.fcMax=Math.max(s.fcMax,e.fc);s.fcProm=Math.round(((s.fcProm||0)*s.fcN+e.fc)/(s.fcN+1));s.fcN++}}
+  if(Date.now()-reloj.logT>30000){reloj.logT=Date.now();appLog('reloj',e)}
+  const h=reloj.hist;h.push({alt:e.alt||0,pasos:e.pasos||0,pisos:e.pisos||0});while(h.length>4)h.shift();   // los últimos ~20 s
+  const ud=h.reduce((a,x)=>a+Math.abs(x.alt),0),st=h.reduce((a,x)=>a+x.pasos,0),fl=h.reduce((a,x)=>a+x.pisos,0),now=Date.now();
+  if(reloj.preg&&now-reloj.askT>90000)reloj.preg=null;
+  if(vehicle!=='scooter'||!(navOn||recOn)||!me||!(me.acc<40)||reloj.preg||now-reloj.askT<120000)return;
+  if(!((fl>=1||ud>=3)&&st>=12&&!(me.spd>2.5)))return;
+  if(Object.keys(gradasMio).some(q=>{const [a,b]=q.split(',').map(Number);return dist([a,b],[me.lat,me.lon])<40}))return;
+  reloj.askT=now;const id='g'+now;reloj.preg={id,q:'gradas',lat:me.lat,lon:me.lon};
+  logEv('reloj-gradas',{lat:+me.lat.toFixed(6),lon:+me.lon.toFixed(6),altura:+ud.toFixed(1),pasos:st,pisos:fl});
+  watchSend({t:'pregunta',q:'¿Subiste gradas aquí?',id});
+}
+if(NATIVE)try{Voz.addListener('reloj',e=>{try{relojMsg(e||{})}catch(x){appLog('error',{reloj:String(x&&x.message)})}})}catch(e){}
 function voiceSem(on){
   if(!me||!(me.acc<40)){reply('Aún no tengo buena señal de GPS.');return}
   for(const q in semMio){const [a,b]=q.split(',').map(Number);if(dist([a,b],[me.lat,me.lon])<25)delete semMio[q]}

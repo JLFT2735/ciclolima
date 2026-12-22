@@ -60,6 +60,18 @@ Después, en CicloLima → **Voz → Locutor**, elige esa voz y toca **Probar vo
 
 Para rutas que ya conoces: toca **● Grabar viaje sin navegar**, bloquea la pantalla y pedalea. Al terminar, toca **Finalizar**. La app no te da indicaciones, pero aprende igual: tu velocidad en ciclovía y en pista, cuánto esperas en cada semáforo y cuánto tardas según la hora. Además guarda tu camino: la próxima vez que planees ese trayecto, te aparece como **"Tu ruta habitual"**, con indicaciones de giro.
 
+## Apple Watch
+La app del reloj viene dentro de CicloLima.ipa: Sideloadly la instala junto con la del iPhone.
+1. En el iPhone abre la app **Watch** → baja hasta **Apps disponibles** → CicloLima → **Instalar**.
+2. Solo la primera vez, en el reloj: **Ajustes → Privacidad y seguridad → Modo de desarrollador** → activar (se reinicia). Si no aparece, primero intenta abrir CicloLima en el reloj una vez.
+3. Abre CicloLima en el reloj y acepta **Movimiento** y **Salud** (pulso). Déjala abierta al empezar el viaje: mientras navegas o grabas sigue midiendo con la muñeca baja.
+
+En el reloj:
+- Ves el próximo giro, la distancia y a qué hora llegas. **Vibra en cada giro**: hacia abajo = izquierda, hacia arriba = derecha (un toque de aviso unos 200 m antes, dos al girar).
+- **Aquí SÍ / NO hay ciclovía**: corrige el mapa donde estás (como tocar el cartel en el iPhone). El botón grande se toca también con el **doble toque** (juntar índice y pulgar dos veces). Marca desde ahí hasta que toques el otro.
+- **Hay gradas**: la ruta del scooter ya no pasa por ahí.
+- Si con el scooter subes o bajas a pie casi sin avanzar, el reloj pregunta **«¿Subiste gradas aquí?»**.
+
 ## Si algo falla
 
 | Problema | Qué hacer |

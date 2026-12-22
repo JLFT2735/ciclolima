@@ -61,7 +61,7 @@ jobs:
         run: |
           note() { echo "::error title=$1::$( { grep -n 'error:' log.txt | head -30; echo '----'; tail -n 40 log.txt; } | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
-            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} \
             build > log.txt 2>&1 || note "Compilar"
@@ -74,6 +74,7 @@ jobs:
           mkdir -p out/Payload
           cp -R "$APP" out/Payload/
           ls "$APP/PlugIns"   # debe estar CicloLimaWidget.appex (pantalla de bloqueo / Dynamic Island)
+          ls "$APP/Watch"     # debe estar CicloLimaWatch.app (Apple Watch)
           (cd out && zip -qry ../CicloLima.ipa Payload)
           ls -lh CicloLima.ipa
 
