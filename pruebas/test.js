@@ -626,14 +626,16 @@ async function vozT(browser) {
 
 const mejoras = require('./mejoras.js')({ mockNet, ok, setPg, closeSet, HOME, END, PTS, REPO });
 const gradasT = require('./gradas.js')({ mockNet, ok, HOME, END, PTS, REPO, GRA });
+const preguntasT = require('./preguntas.js')({ mockNet, ok, HOME, PTS, REPO });
 
 (async () => {
   const only = process.argv[2];   // node pruebas/test.js mejoras → solo esa parte
   const browser = await chromium.launch({ channel: 'msedge' });
-  if (only) { try { await ({ mejoras, gradasT, vozT, smart, native, web, crash, fotosT, slow })[only](browser); } catch (e) { ok(only + ' terminó sin excepción', false, e.message); } }
+  if (only) { try { await ({ mejoras, gradasT, preguntasT, vozT, smart, native, web, crash, fotosT, slow })[only](browser); } catch (e) { ok(only + ' terminó sin excepción', false, e.message); } }
   else {
   try { await mejoras(browser); } catch (e) { ok('prueba de mejoras terminó sin excepción', false, e.message); }
   try { await gradasT(browser); } catch (e) { ok('prueba de gradas terminó sin excepción', false, e.message); }
+  try { await preguntasT(browser); } catch (e) { ok('prueba de preguntas terminó sin excepción', false, e.message); }
   try { await vozT(browser); } catch (e) { ok('prueba de voz terminó sin excepción', false, e.message); }
   try { await smart(browser); } catch (e) { ok('prueba inteligente terminó sin excepción', false, e.message); }
   try { await native(browser); } catch (e) { ok('prueba app terminó sin excepción', false, e.message); }

@@ -25,7 +25,10 @@ final class RelojPuente: NSObject, WCSessionDelegate, UNUserNotificationCenterDe
         let si = UNNotificationAction(identifier: "cy", title: "Aquí SÍ hay ciclovía", options: [])
         let no = UNNotificationAction(identifier: "st", title: "Aquí NO hay ciclovía", options: [])
         let gr = UNNotificationAction(identifier: "gradas", title: "Hay gradas", options: [])
-        c.setNotificationCategories([UNNotificationCategory(identifier: "ciclo", actions: [si, no, gr], intentIdentifiers: [], options: [])])
+        let rs = UNNotificationAction(identifier: "si", title: "Sí", options: [])
+        let rn = UNNotificationAction(identifier: "no", title: "No", options: [])
+        c.setNotificationCategories([UNNotificationCategory(identifier: "ciclo", actions: [si, no, gr], intentIdentifiers: [], options: []),
+                                     UNNotificationCategory(identifier: "sino", actions: [rs, rn], intentIdentifiers: [], options: [])])
         // las notificaciones solo pasan al reloj con el iPhone bloqueado: al bloquearlo se repite la de «en viaje» con los botones
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self = self, self.enViaje, !self.relojInstalado() else { return }
@@ -85,6 +88,18 @@ final class RelojPuente: NSObject, WCSessionDelegate, UNUserNotificationCenterDe
             let txt = d["text"] as? String ?? (izq ? "Gira a la izquierda" : "Gira a la derecha")
             notificar(id: "giro", titulo: (izq ? "⬅️ " : "➡️ ") + (pre ? "Pronto" : "Ahora") + (izq ? " a la izquierda" : " a la derecha"),
                       cuerpo: txt, sonido: true)
+        case "pregunta" where d["sino"] != nil:
+            // pregunta para aprender sin micrófono: «Sí» / «No» en la notificación (y en el reloj)
+            let n = UNMutableNotificationContent()
+            n.title = "❓ CicloLima"
+            n.body = (d["q"] as? String) ?? ""
+            n.categoryIdentifier = "sino"
+            n.threadIdentifier = "viaje"
+            n.sound = .default
+            n.userInfo = ["id": (d["id"] as? String) ?? ""]
+            let c = UNUserNotificationCenter.current()
+            c.delegate = self
+            c.add(UNNotificationRequest(identifier: "pregunta", content: n, trigger: nil))
         case "aviso", "pregunta":
             let txt = (d["text"] as? String) ?? (d["q"] as? String) ?? ""
             if !txt.isEmpty { notificar(id: "aviso", titulo: "⚠️ CicloLima", cuerpo: txt, sonido: true) }
@@ -128,6 +143,9 @@ final class RelojPuente: NSObject, WCSessionDelegate, UNUserNotificationCenterDe
         let a = response.actionIdentifier
         if a == "cy" || a == "st" || a == "gradas" {
             DispatchQueue.main.async { self.onMessage?(["t": "marca", "v": a, "notif": true]) }
+        } else if a == "si" || a == "no" {
+            let id = response.notification.request.content.userInfo["id"] as? String ?? ""
+            DispatchQueue.main.async { self.onMessage?(["t": "respuesta", "id": id, "si": a == "si"]) }
         }
         completionHandler()
     }

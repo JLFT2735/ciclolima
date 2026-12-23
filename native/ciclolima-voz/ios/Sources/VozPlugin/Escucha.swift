@@ -65,7 +65,7 @@ final class Escucha {
         let req = SFSpeechAudioBufferRecognitionRequest()
         req.shouldReportPartialResults = true
         if rec.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
-        req.contextualStrings = ["ciclovía", "semáforo", "CicloLima", "Casa", "Trabajo", "cuánto me falta", "batería"]
+        req.contextualStrings = ["sí", "no", "ciclovía", "semáforo", "gradas", "CicloLima", "Casa", "Trabajo", "cuánto me falta", "batería"]
         request = req
         openMic(req: req, attempt: 0, errors: []) { [weak self] in
             self?.recognize(rec: rec, req: req, maxSecs: maxSecs, partial: partial)

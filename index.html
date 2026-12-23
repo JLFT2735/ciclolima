@@ -501,7 +501,7 @@ input[type=number]{-moz-appearance:textfield}
         <button class="li" id="bDev" role="switch"><span>Modo desarrollador: entrenar el mapa y enviar registros</span><span class="tg" id="devState"></span></button>
       </div>
       <p class="muted" style="margin:0 6px 8px"><b>Con AirPods y el iPhone guardado:</b> «Oye Siri, hablar con CicloLima» (Siri te pregunta qué necesitas), o directo: «Oye Siri, CicloLima cuánto me falta», «… aquí hay ciclovía», «… aquí no hay ciclovía», «… aquí hay semáforo».</p>
-      <p class="muted" style="margin:0 6px 12px">Con la pantalla a la vista, toca el micrófono y habla:«¿cuánto me falta?», «llévame a casa», «busca un café en el camino», «silencio», «repite», «termina el viaje». En modo desarrollador: «aquí hay ciclovía», «aquí no hay ciclovía», «aquí hay semáforo», «aquí no hay semáforo». Todo se procesa dentro de tu iPhone.</p>
+      <p class="muted" style="margin:0 6px 12px">Con la pantalla a la vista, toca el micrófono y habla:«¿cuánto me falta?», «llévame a casa», «busca un café en el camino», «silencio», «repite», «termina el viaje». En modo desarrollador: «aquí hay ciclovía», «aquí no hay ciclovía», «aquí hay semáforo», «aquí no hay semáforo». Además, en modo desarrollador la app <b>te pregunta en el viaje</b> («¿Aquí hay ciclovía?», «¿Estás esperando en un semáforo?») y abre el micrófono sola: contesta «sí» o «no» con los AirPods. «No preguntes más» las apaga hasta el próximo viaje. Todo se procesa dentro de tu iPhone.</p>
       <p class="label">Tus datos</p>
       <div class="group list">
         <button class="li nav" data-go="viajes"><span class="sic" style="background:#ff9500"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><span class="lt">Mis viajes</span><span class="det" id="det-viajes"></span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -2391,8 +2391,8 @@ function onPos(p){
     // tras recuperar un viaje: el hueco sin app cuenta en línea recta
     if(trip&&trip.resumed&&!trip.gapOk){trip.gapOk=1;const k=trip.path.length,l=trip.path[k-2]||trip.path[k-1];if(l){const g=dist([l[0],l[1]],[me.lat,me.lon]);if(g<3000)trip.dist+=g}}
     if(Date.now()-navSavedAt>10000)navSave();
-    navTick();
-  }else if(recOn){recTick();fixTick(heading||0)}
+    navTick();pregTick();
+  }else if(recOn){recTick();fixTick(heading||0);pregTick()}
   else{animateTo([me.lat,me.lon]);if(!from&&to&&!routes.length)plan();
     if(!prev||dist([prev.lat,prev.lon],[me.lat,me.lon])>300)renderPredict();
     autoDetect()}
@@ -3264,6 +3264,7 @@ const COMMENT_INSTR='Eres un compañero de ciclismo amable y directo. Con SOLO l
 let dudaQ=null,dudaT=0;
 function ruleCmd(raw){
   const s=' '+plain(raw)+' ';
+  if(/ (no (me )?preguntes|deja de preguntar|basta de preguntas|ya no preguntes|no mas preguntas) /.test(s))return{a:'nopreg'};
   if(/ (aqui|aca) no hay (gradas|escaleras|escalones) | (no|ya no) (tiene|hay) (gradas|escaleras) /.test(s))return{a:'nogradas'};
   if(/ (aqui|aca|adelante|este puente) (hay|tiene) (unas |un |una )?(gradas|escaleras|escalones|puente) | puente (con|de) (gradas|escaleras) /.test(s))return{a:'gradas'};
   if(/ (aqui|aca) (no hay|ya no hay|termina|se termina|acaba|se acaba) (la |una )?ciclovia | (termina|se termina|acaba|se acaba) la ciclovia /.test(s))return{a:'nocyc'};
@@ -3369,6 +3370,7 @@ function relojMsg(e){
     if(e.v==='cy'||e.v==='st'){voiceFix(e.v);if(route){paintRoute(route)}relojSync(true);conf(gps?(e.v==='cy'?'Anotado: aquí hay ciclovía.':fin?'Anotado: aquí termina la ciclovía.':'Anotado: aquí no hay ciclovía.'):'Aún no tengo buena señal de GPS.')}
     return;
   }
+  if(e.t==='respuesta'&&Q.pend[e.id]){pregRespNotif(e.id,!!e.si);return}
   if(e.t==='respuesta'){const p=reloj.preg;reloj.preg=null;if(!p||p.id!==e.id)return;
     logEv('reloj-respuesta',{q:p.q,si:!!e.si});
     if(p.q==='gradas'&&e.si){markGradas(p.lat,p.lon,true,'reloj');watchSend({t:'aviso',text:'Anotado: ya no te mando por ahí.'})}
@@ -3453,6 +3455,7 @@ let saludOn=store.get('saludOn',false),saludPend=store.get('saludPend',[]);
 function renderSalud(){
   if(!$('saludState'))return;
   $('saludState').classList.toggle('on',saludOn);$('bSalud').setAttribute('aria-checked',saludOn);
+  const no=store.get('saludNo',null);if(no&&!saludOn){$('saludNote').textContent=no;$('bSalud').style.opacity=.45}
   renderAtajos();
 }
 $('bSalud').onclick=async()=>{
@@ -3467,7 +3470,7 @@ $('bSalud').onclick=async()=>{
     const txt=/firma|entitlement/i.test(m)?'Tu Apple ID gratis no deja que la app lea Salud (Sideloadly quitó el permiso al instalar). Los avisos y los botones del reloj funcionan igual.'
       :/no respondi/i.test(m)?'Salud no respondió. Probablemente la instalación no trae el permiso de Salud (Apple ID gratis).':'No se pudo abrir Salud: '+m;
     toast(txt.split('.')[0]+'.',6000,'spark');
-    $('saludNote').textContent=txt;}
+    $('saludNote').textContent=txt;if(/firma|entitlement/i.test(m))store.set('saludNo',txt);}
 };
 function saludGuardar(lg,name){
   if(!saludOn||!lg||!lg.fix||lg.fix.length<10||!(lg.fin-lg.start>120000))return;
@@ -3511,6 +3514,132 @@ async function saludRevisar(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(saludRevisar,3000)});
 setTimeout(saludRevisar,8000);
 renderSalud();
+/* ---------- preguntas para aprender (modo desarrollador, pedido del 23-dic) ----------
+   En el viaje (navegando o grabando) la app pregunta en voz alta y abre el micrófono sola: contestas «sí» o «no» con los
+   AirPods, sin tocar nada. Pregunta donde más aprende:
+   · ciclovía: al empezar, donde el mapa dice que empieza o termina una ciclovía, en «posibles ciclovías» sin confirmar
+     y cada ~700 m en lugares que nunca te preguntó;
+   · semáforo: si te detienes ≥10 s donde no conoce ningún semáforo (ni lejos de la salida o la llegada);
+   · gradas (scooter): si vas a paso de caminar ~30 s a mitad del camino.
+   Como mucho 1 cada 60 s y 12 por viaje, nunca a menos de 200 m de un giro ni encima de otra indicación. Lo que contestas
+   va a «Mi mapa» (ciclovía), a tus semáforos o a tus gradas, y no vuelve a preguntar lo mismo en el mismo lugar (90 días).
+   Si no se puede usar el micrófono (pantalla bloqueada), la pregunta llega como notificación con «Sí» / «No» (también al reloj).
+   «No preguntes más» la apaga hasta el próximo viaje. */
+const Q={trip:null,n:0,last:0,off:false,busy:false,pend:{},prevP:null,since:0,prevB:null,stopT:null,stopP:null,slowT:null,slowP:null,startP:null,cySeen:false};
+let preguntas=store.get('preguntas',{});   // 'tipo:celda' → [respuesta 1|0|null, fecha]
+const QK=(k,p)=>k+':'+ckey(p[0],p[1]);
+function pregHecha(k,p){const x=preguntas[QK(k,p)];return x&&Date.now()-Date.parse(x[1])<90*864e5}
+function cycBelief(p,brg){
+  const m=mapaAt(p,brg);if(m)return{t:m,mine:1};
+  if(navOn&&route&&route.runs){const n=nearestOnRoute(p);if(n.d<30){const k=runAt(n.along),r=k!=null&&route.runs[k];if(r)return{t:r.t==='cy'?'cy':'st',q:!!r.q}}}
+  return{t:nearCyc(p,brg)?'cy':'st'};
+}
+function nearTurn(){
+  if(!navOn||!route||!route.man||!me)return false;
+  const n=nearestOnRoute([me.lat,me.lon]),nx=route.man.find(m=>m.at>n.along+5);
+  return !!(nx&&nx.at-n.along<200);
+}
+function knownSignal(p){
+  if(sigFind(p[0],p[1])||Object.keys(semMio).some(q=>{const [a,b]=q.split(',').map(Number);return dist([a,b],p)<30}))return true;
+  return !!(route&&route.nodes&&route.nodes.some(n=>n.kind==='signal'&&dist([n.lat,n.lon],p)<35));
+}
+function pregTick(){
+  if(!devMode||!(navOn||recOn)||!me||!(me.acc<25))return;
+  const now=Date.now(),p=[me.lat,me.lon],t0=tlog?tlog.start:null;
+  if(Q.trip!==t0){Object.assign(Q,{trip:t0,n:0,last:now-45000,off:false,prevP:null,since:0,prevB:null,stopT:null,slowT:null,startP:p,cySeen:false})}
+  if(Q.prevP){const d=dist(Q.prevP,p);if(d<200)Q.since+=d}
+  Q.prevP=p;
+  const spd=me.spd,brg=heading||0;
+  // detenido / a paso de caminar
+  if(spd!=null&&spd<0.6){if(!Q.stopT){Q.stopT=now;Q.stopP=p}}else Q.stopT=null;
+  if(spd!=null&&spd>=0.3&&spd<1.6){if(!Q.slowT){Q.slowT=now;Q.slowP=p}}else Q.slowT=null;
+  if(Q.off||Q.busy||Q.n>=12||now-Q.last<60000||listening||vBusy||vq.length||now-lastSpoke<5000||nearTurn())return;
+  const fromStart=Q.startP?dist(Q.startP,p):0,dest=navOn&&to?[to.lat,to.lon]:null;
+  const nearEnd=(dest&&dist(dest,p)<150)||['home','work'].some(k=>favs[k]&&dist([favs[k].lat,favs[k].lon],p)<150);
+  // semáforo
+  if(Q.stopT&&now-Q.stopT>=10000&&fromStart>120&&!nearEnd&&!knownSignal(p)&&!pregHecha('sem',p)){
+    return preguntar('sem','¿Estás esperando en un semáforo?',p,brg);
+  }
+  // gradas (scooter): a paso de caminar ~30 s y avanzando
+  if(vehicle==='scooter'&&Q.slowT&&now-Q.slowT>=30000&&Q.slowP&&dist(Q.slowP,p)>15&&fromStart>150&&!nearEnd&&!pregHecha('gradas',p)
+    &&!Object.keys(gradasMio).some(q=>{const [a,b]=q.split(',').map(Number);return dist([a,b],p)<40})){
+    Q.slowT=null;return preguntar('gradas','¿Estás cargando el scooter por unas gradas?',p,brg);
+  }
+  // ciclovía (solo rodando)
+  if(!(spd>2))return;
+  const b=cycBelief(p,brg),cambio=Q.prevB&&Q.prevB.t!==b.t&&!b.mine;Q.prevB=b;
+  if(b.mine||pregHecha('cy',p))return;
+  const why=!Q.cySeen&&fromStart>150?'inicio':cambio?'cambio':b.q?'posible':Q.since>700?'tramo':null;
+  if(!why)return;
+  Q.cySeen=true;Q.since=0;
+  preguntar('cy',why==='cambio'&&b.t==='cy'?'¿Aquí empieza una ciclovía?':why==='cambio'?'¿Aquí termina la ciclovía?':'¿Aquí hay ciclovía?',p,brg,{why,mapa:b.t});
+}
+function siNo(text){
+  const s=' '+plain(text)+' ';
+  if(/ pregunt/.test(s))return null;   // «no preguntes más» es un comando
+  if(/ no (se|lo se|estoy segur)/.test(s))return'nose';
+  if(/^ (no|nop|nones|negativo|para nada|no hay|tampoco)\b/.test(s)||/^ (no )+$/.test(s))return'no';
+  if(/^ (si|sip|claro|correcto|afirmativo|exacto|asi es|efectivamente|hay|si hay|aja|ok|okay|dale)\b/.test(s))return'si';
+  return null;
+}
+async function preguntar(kind,text,p,brg,extra={}){
+  Q.busy=true;Q.last=Date.now();Q.n++;
+  const first=Q.n===1,P={kind,p,brg,at:Date.now(),from:me?[me.lat,me.lon]:p,...extra};
+  logEv('pregunta',{tipo:kind,lat:+p[0].toFixed(6),lon:+p[1].toFixed(6),...extra});
+  try{
+    say(first?'Pregunta para aprender: '+text+' Di sí o no.':text,{force:true});
+    for(let i=0;i<60&&(vBusy||vq.length);i++)await new Promise(r=>setTimeout(r,200));
+    for(let intento=0;intento<2;intento++){
+      if(intento)say('No te entendí. ¿Sí o no?',{force:true});
+      for(let i=0;i<40&&(vBusy||vq.length);i++)await new Promise(r=>setTimeout(r,200));
+      let heard='',err=null;
+      listening=true;$('listen').hidden=false;$('listenT').textContent=text+' (sí / no)';
+      try{const r=await Voz.listen({lang:'es-PE',maxSecs:5});heard=String((r&&r.text)||'').trim()}catch(e){err=String((e&&e.message)||e)}
+      listening=false;setTimeout(()=>{if(!listening)$('listen').hidden=true},1500);pumpVoice();
+      if(err){logEv('pregunta-sin-mic',{tipo:kind,err});pregNotif(P,text);return}
+      const a=siNo(heard);
+      if(a){P.dijo=heard;pregAplicar(P,a);return}
+      // dijo otra cosa (por ejemplo «cuánto me falta» o «no preguntes más»): se atiende como comando
+      if(heard&&heard.split(' ').length>=2){logEv('pregunta',{tipo:kind,dijo:heard,es:'comando'});await handleVoice(heard);return}
+    }
+    logEv('pregunta',{tipo:kind,es:'sin respuesta'});
+  }finally{Q.busy=false}
+}
+// sin micrófono: notificación con «Sí» / «No» (con el iPhone bloqueado también sale en el reloj)
+function pregNotif(P,text){
+  const id='q'+P.at;Q.pend[id]=P;
+  for(const k in Q.pend)if(Date.now()-Q.pend[k].at>600000)delete Q.pend[k];
+  watchSend({t:'pregunta',q:text,id,sino:true});
+}
+function pregRespNotif(id,si){const P=Q.pend[id];delete Q.pend[id];if(P)pregAplicar(P,si?'si':'no',true)}
+function pregAplicar(P,a,notif){
+  const date=new Date().toISOString().slice(0,10),p=P.p;
+  preguntas[QK(P.kind,p)]=[a==='si'?1:a==='no'?0:null,date];
+  const ks=Object.keys(preguntas);if(ks.length>3000)for(const k of ks.slice(0,ks.length-3000))delete preguntas[k];
+  store.set('preguntas',preguntas);
+  logEv('pregunta-respuesta',{tipo:P.kind,resp:a,dijo:P.dijo||null,notif:!!notif,lat:+p[0].toFixed(6),lon:+p[1].toFixed(6),mapaDecia:P.mapa||null});
+  if(a==='nose'){say('Está bien.',{force:true});return}
+  const si=a==='si';
+  if(P.kind==='cy'){
+    // «¿termina la ciclovía?» → sí = desde aquí no hay
+    const t=P.why==='cambio'&&P.mapa==='st'?(si?'st':'cy'):(si?'cy':'st');
+    const path=[P.from];if(me&&dist(P.from,[me.lat,me.lon])<(notif?60:150))path.push([me.lat,me.lon]);   // contestada tarde en la notificación: solo cerca de donde preguntó
+    const b=path.length>1&&dist(path[0],path[1])>12?bearing(path[0],path[1]):P.brg;
+    for(const k of path.length>1?cellsAlong(path):[ckey(p[0],p[1])])mapa[k]=[t,Math.round(b),date];
+    store.set('mapa',mapa);renderCycBox();
+    if(route){markFotos(applyMapa(route));paintRoute(route);announced={}}
+    say(t==='cy'?'Gracias. Anotado: aquí hay ciclovía.':'Gracias. Anotado: aquí no hay ciclovía.',{force:true});
+  }else if(P.kind==='sem'){
+    for(const q in semMio){const [x,y]=q.split(',').map(Number);if(dist([x,y],p)<25)delete semMio[q]}
+    semMio[p[0].toFixed(5)+','+p[1].toFixed(5)]=[si?1:0,date];store.set('semMio',semMio);
+    if(route){applySems(route);paintNodes(route)}
+    say(si?'Gracias. Anotado el semáforo.':'Gracias. Anotado: aquí no hay semáforo.',{force:true});
+  }else if(P.kind==='gradas'){
+    if(si)markGradas(p[0],p[1],true,'pregunta');
+    say(si?'Gracias. Ya no te mando por aquí con el scooter.':'Gracias.',{force:true});
+  }
+}
+window.siNo=siNo;window.__Q=Q;   // (para las pruebas)
 function voiceSem(on){
   if(!me||!(me.acc<40)){reply('Aún no tengo buena señal de GPS.');return}
   for(const q in semMio){const [a,b]=q.split(',').map(Number);if(dist([a,b],[me.lat,me.lon])<25)delete semMio[q]}
@@ -3550,6 +3679,7 @@ function runCmd(c,raw){
   logEv('voz-cmd',{dijo:raw,a:c.a});
   if(['cyc','nocyc','sem','nosem','fixend'].includes(c.a)&&!devMode){reply('Para entrenar el mapa con la voz, activa el modo desarrollador en Ajustes.');return}
   switch(c.a){
+    case 'nopreg':Q.off=true;return reply('Listo, no te pregunto más en este viaje.');
     case 'cyc':return voiceFix('cy');
     case 'nocyc':return voiceFix('st');
     case 'duda':{dudaQ=c.q;dudaT=Date.now();const q=c.q==='sem'?'¿Hay o no hay semáforo aquí? Toca el micrófono y di sí o no.':'¿Hay o no hay ciclovía aquí? Toca el micrófono y di sí o no.';return reply(q)}
