@@ -34,7 +34,11 @@ public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate
         CAPPluginMethod(name: "watchStatus", returnType: CAPPluginReturnPromise),
         // sensores del Apple Watch leídos de la app Salud (Salud.swift)
         CAPPluginMethod(name: "saludPermiso", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "salud", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "salud", returnType: CAPPluginReturnPromise),
+        // contestar sí / no moviendo la cabeza con los AirPods (Cabeza.swift)
+        CAPPluginMethod(name: "cabeza", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cabezaParar", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cabezaEstado", returnType: CAPPluginReturnPromise)
     ]
 
     private let synth = AVSpeechSynthesizer()
@@ -80,6 +84,18 @@ public class VozPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate
         let desde = Date(timeIntervalSince1970: (call.getDouble("desde") ?? 0) / 1000)
         let hasta = Date(timeIntervalSince1970: (call.getDouble("hasta") ?? 0) / 1000)
         Salud.shared.leer(desde: desde, hasta: hasta) { call.resolve($0) }
+    }
+
+    @objc func cabeza(_ call: CAPPluginCall) {
+        Cabeza.shared.esperar(secs: call.getDouble("secs") ?? 10) { call.resolve($0) }
+    }
+
+    @objc func cabezaParar(_ call: CAPPluginCall) {
+        Cabeza.shared.parar(); call.resolve()
+    }
+
+    @objc func cabezaEstado(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { call.resolve(Cabeza.shared.estado()) }
     }
 
     @objc func siriReply(_ call: CAPPluginCall) {

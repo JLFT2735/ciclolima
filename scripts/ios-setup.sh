@@ -24,6 +24,8 @@ plutil -replace NSSpeechRecognitionUsageDescription -string "CicloLima convierte
 plutil -replace INAlternativeAppNames -json '[{"INAlternativeAppName":"Ciclo Lima"}]' "$P"
 # sensores del Apple Watch desde la app Salud (solo los lee; CicloLima-salud.ipa)
 plutil -replace NSHealthShareUsageDescription -string "CicloLima lee los pisos, pasos y pulso que midió tu Apple Watch durante el viaje para aprender dónde hay gradas." "$P"
+# contestar sí / no moviendo la cabeza con los AirPods
+plutil -replace NSMotionUsageDescription -string "Para que contestes las preguntas de CicloLima moviendo la cabeza con tus AirPods: asentir es sí, negar es no." "$P"
 plutil -remove UIRequiredDeviceCapabilities "$P" || true
 plutil -lint "$P"
 

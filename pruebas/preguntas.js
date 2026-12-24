@@ -9,13 +9,15 @@ module.exports = ({ mockNet, ok, HOME, PTS, REPO }) => async browser => {
   await mockNet(page);
   await page.clock.install({ time: new Date('2026-12-23T08:30:00-05:00') });
   await page.addInitScript(() => {
-    const log = window.__log = { spoken: [], watch: [], listens: 0 }; window.__ls = {}; window.__heard = []; window.__micErr = false;
+    const log = window.__log = { spoken: [], watch: [], listens: 0 }; window.__ls = {}; window.__heard = []; window.__micErr = false; window.__gesto = null; log.cabeza = 0;
     const prefs = { vehicle: '"bike"', devMode: 'true', voiceCfg: '{"id":"x","rate":1,"progress":true}' };
     const px = o => new Proxy(o, { get: (t, k) => k in t ? t[k] : k === 'then' ? undefined : async () => ({ files: [], keys: [], voices: [], remove() {} }) });
     const plugins = { Preferences: { keys: async () => ({ keys: Object.keys(prefs) }), get: async ({ key }) => ({ value: prefs[key] ?? null }), set: async ({ key, value }) => { prefs[key] = value; } },
       Share: px({}), Filesystem: px({}),
       Voz: px({ voices: async () => ({ voices: [{ id: 'x', name: 'Paulina', lang: 'es-MX', q: 'enhanced' }] }), speak: async o => { log.spoken.push(o.text); }, aiStatus: async () => ({ ok: false, why: '' }),
         addListener: async (n, cb) => { window.__ls[n] = cb; return { remove: async () => {} }; }, watchSend: async d => { log.watch.push(d); },
+        cabeza: ({ secs }) => { log.cabeza++; const g = window.__gesto; window.__gesto = null; return new Promise(r => { const fin = x => { window.__cabFin = null; r(x); }; window.__cabFin = () => fin({ gesto: null, muestras: 50, motivo: 'cancelada' }); setTimeout(() => fin({ gesto: g, muestras: 50, motivo: g ? 'gesto' : 'tiempo' }), g ? 400 : secs * 1000); }); },
+        cabezaParar: async () => { if (window.__cabFin) window.__cabFin(); }, cabezaEstado: async () => ({ disponible: true, permiso: 'ok' }), stopListen: async () => {},
         listen: async () => { log.listens++; if (window.__micErr) { window.__micErr = false; throw new Error('No se pudo usar el micrófono'); } return { text: window.__heard.shift() || '' }; } }),
       BackgroundGeolocation: { addWatcher: async (opt, cb) => { window.__geoCb = cb; return 'w1'; }, removeWatcher: async () => {} } };
     window.Capacitor = { isNativePlatform: () => true, registerPlugin: n => plugins[n] };
@@ -37,7 +39,7 @@ module.exports = ({ mockNet, ok, HOME, PTS, REPO }) => async browser => {
   for (let i = 1; i <= 6; i++) { await page.clock.runFor(8000); await send(PTS[i]); await wait(2); }
   await wait(8);
   const sp1 = await spoken();
-  ok('preguntas: al empezar pregunta «¿Aquí hay ciclovía? Di sí o no» y abre el micrófono solo', /Pregunta para aprender: ¿Aquí hay ciclovía\? Di sí o no\./.test(sp1) && (await page.evaluate(() => window.__log.listens)) >= 1, sp1.slice(-200));
+  ok('preguntas: al empezar pregunta «¿Aquí hay ciclovía? Di sí o no» y abre el micrófono solo', /Pregunta para aprender: ¿Aquí hay ciclovía\? Di sí o no, o mueve la cabeza\./.test(sp1) && (await page.evaluate(() => window.__log.listens)) >= 1, sp1.slice(-200));
   const mp = await ls('mapa');
   ok('preguntas: «sí» anota ciclovía en Mi mapa y lo agradece', mp && Object.values(mp).some(v => v[0] === 'cy') && /Gracias\. Anotado: aquí hay ciclovía/.test(sp1), JSON.stringify(mp));
   ok('preguntas: no repite enseguida', (await nPreg()) === 1, String(await nPreg()));
@@ -61,13 +63,29 @@ module.exports = ({ mockNet, ok, HOME, PTS, REPO }) => async browser => {
   const mp2 = await ls('mapa');
   ok('preguntas: el «No» de la notificación también se anota', Object.values(mp2).some(v => v[0] === 'st') && /Anotado: aquí no hay ciclovía/.test(await spoken()), JSON.stringify(mp2));
 
+  // 3b) asentir con la cabeza (AirPods) contesta «sí» aunque no haya micrófono
+  await page.evaluate(() => { window.__Q.last = 0; window.__Q.since = 800; window.__micErr = true; window.__gesto = 'si'; });
+  const nr = (await ev()).filter(e => e[1] === 'pregunta-respuesta').length;
+  for (let i = 16; i <= 18; i++) { await page.clock.runFor(8000); await send(PTS[i]); await wait(2); }
+  await wait(8);
+  const rs = (await ev()).filter(e => e[1] === 'pregunta-respuesta'), ult = rs[rs.length - 1];
+  ok('preguntas: asentir con los AirPods contesta «sí» sin tocar nada', rs.length > nr && ult[2].resp === 'si' && ult[2].cabeza === true && !ult[2].notif, nr + ' ' + rs.length + ' ' + JSON.stringify(ult));
+  ok('preguntas: el gesto quita la pregunta pendiente de la notificación', (await page.evaluate(() => Object.keys(window.__Q.pend).length)) === 0);
+  // 3c) con micrófono: negar con la cabeza mientras escucha → «no»
+  await page.evaluate(() => { window.__Q.last = 0; window.__Q.since = 800; window.__gesto = 'no'; });
+  for (let i = 19; i <= 21; i++) { await page.clock.runFor(8000); await send(PTS[i]); await wait(2); }
+  await wait(8);
+  const rs2 = (await ev()).filter(e => e[1] === 'pregunta-respuesta'), u2 = rs2[rs2.length - 1];
+  ok('preguntas: negar con la cabeza contesta «no»', rs2.length > rs.length && u2[2].resp === 'no' && u2[2].cabeza === true, JSON.stringify(u2));
+  ok('preguntas: se registra lo que midieron los AirPods', (await ev()).some(e => e[1] === 'pregunta-cabeza' && e[2].muestras === 50));
+
   // 4) «no preguntes más» la apaga en este viaje
   await page.evaluate(() => { window.__Q.last = 0; window.__Q.since = 800; window.__heard.push('no preguntes más'); });
-  for (let i = 16; i <= 18; i++) { await page.clock.runFor(8000); await send(PTS[i]); await wait(2); }
+  for (let i = 22; i <= 24; i++) { await page.clock.runFor(8000); await send(PTS[i]); await wait(2); }
   await wait(8);
   const n4 = await nPreg();
   await page.evaluate(() => { window.__Q.last = 0; window.__Q.since = 800; });
-  for (let i = 19; i <= 22; i++) { await page.clock.runFor(8000); await send(PTS[i]); await wait(2); }
+  for (let i = 25; i <= 28; i++) { await page.clock.runFor(8000); await send(PTS[i]); await wait(2); }
   await wait(6);
   ok('preguntas: «no preguntes más» las apaga hasta el próximo viaje', /no te pregunto más en este viaje/.test(await spoken()) && (await nPreg()) === n4, n4 + ' ' + (await nPreg()));
 

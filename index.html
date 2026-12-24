@@ -501,7 +501,7 @@ input[type=number]{-moz-appearance:textfield}
         <button class="li" id="bDev" role="switch"><span>Modo desarrollador: entrenar el mapa y enviar registros</span><span class="tg" id="devState"></span></button>
       </div>
       <p class="muted" style="margin:0 6px 8px"><b>Con AirPods y el iPhone guardado:</b> «Oye Siri, hablar con CicloLima» (Siri te pregunta qué necesitas), o directo: «Oye Siri, CicloLima cuánto me falta», «… aquí hay ciclovía», «… aquí no hay ciclovía», «… aquí hay semáforo».</p>
-      <p class="muted" style="margin:0 6px 12px">Con la pantalla a la vista, toca el micrófono y habla:«¿cuánto me falta?», «llévame a casa», «busca un café en el camino», «silencio», «repite», «termina el viaje». En modo desarrollador: «aquí hay ciclovía», «aquí no hay ciclovía», «aquí hay semáforo», «aquí no hay semáforo». Además, en modo desarrollador la app <b>te pregunta en el viaje</b> («¿Aquí hay ciclovía?», «¿Estás esperando en un semáforo?») y abre el micrófono sola: contesta «sí» o «no» con los AirPods. «No preguntes más» las apaga hasta el próximo viaje. Todo se procesa dentro de tu iPhone.</p>
+      <p class="muted" style="margin:0 6px 12px">Con la pantalla a la vista, toca el micrófono y habla:«¿cuánto me falta?», «llévame a casa», «busca un café en el camino», «silencio», «repite», «termina el viaje». En modo desarrollador: «aquí hay ciclovía», «aquí no hay ciclovía», «aquí hay semáforo», «aquí no hay semáforo». Además, en modo desarrollador la app <b>te pregunta en el viaje</b> («¿Aquí hay ciclovía?», «¿Estás esperando en un semáforo?») y abre el micrófono sola: contesta «sí» o «no» con los AirPods, o <b>mueve la cabeza</b> (asentir = sí, negar = no; con AirPods Pro o Max, también con la pantalla bloqueada). «No preguntes más» las apaga hasta el próximo viaje. Todo se procesa dentro de tu iPhone.</p>
       <p class="label">Tus datos</p>
       <div class="group list">
         <button class="li nav" data-go="viajes"><span class="sic" style="background:#ff9500"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><span class="lt">Mis viajes</span><span class="det" id="det-viajes"></span><svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
@@ -3038,7 +3038,7 @@ const BACKUP_KEYS=['mapa','llegadas','battLog','semMio','gradasMio','devMode','a
    salidas de ruta, recálculos con sus opciones, 🚩 marcas, app en segundo plano y el clima.
    App: Archivos → En mi iPhone → CicloLima → registros (últimos 30). Web: los últimos 3 en el navegador.
    No va en la copia de seguridad ni en Preferences (es grande y no hace falta para aprender). */
-const LOG_DIR='registros',APP_VER='2026-12-22';
+const LOG_DIR='registros',APP_VER='2026-12-24';
 function logStart(kind){
   tlog={app:'CicloLima-registro',v:1,kind,start:Date.now(),fecha:new Date().toISOString(),veh:vehicle,sco:vehicle==='scooter'?scoId:null,
     nativa:NATIVE,ua:navigator.userAgent,pantalla:[innerWidth,innerHeight],prio,mapaGira:rotOn,bateria:vehicle==='scooter'?battEst():null,odometro:vehicle==='scooter'?odo[scoId]||0:null,
@@ -3546,7 +3546,7 @@ function knownSignal(p){
 function pregTick(){
   if(!devMode||!(navOn||recOn)||!me||!(me.acc<25))return;
   const now=Date.now(),p=[me.lat,me.lon],t0=tlog?tlog.start:null;
-  if(Q.trip!==t0){Object.assign(Q,{trip:t0,n:0,last:now-45000,off:false,prevP:null,since:0,prevB:null,stopT:null,slowT:null,startP:p,cySeen:false})}
+  if(Q.trip!==t0){Object.assign(Q,{trip:t0,n:0,last:now-45000,off:false,prevP:null,since:0,prevB:null,stopT:null,slowT:null,startP:p,cySeen:false,noHead:false,headFail:0});cabezaPermiso()}
   if(Q.prevP){const d=dist(Q.prevP,p);if(d<200)Q.since+=d}
   Q.prevP=p;
   const spd=me.spd,brg=heading||0;
@@ -3586,22 +3586,52 @@ async function preguntar(kind,text,p,brg,extra={}){
   Q.busy=true;Q.last=Date.now();Q.n++;
   const first=Q.n===1,P={kind,p,brg,at:Date.now(),from:me?[me.lat,me.lon]:p,...extra};
   logEv('pregunta',{tipo:kind,lat:+p[0].toFixed(6),lon:+p[1].toFixed(6),...extra});
+  // gesto con los AirPods: asentir = sí, negar = no (escucha a la vez que el micrófono)
+  let gest=null,gRes=null;
+  const gestOk=()=>gRes&&gRes.gesto;
+  const gestStart=()=>{
+    if(gest||Q.noHead||!NATIVE||typeof Voz.cabeza!=='function')return;
+    gest=Voz.cabeza({secs:12}).then(r=>(gRes=r||{}),e=>(gRes={err:String((e&&e.message)||e)}));
+  };
+  const gestLog=()=>{if(!gRes)return;logEv('pregunta-cabeza',{tipo:kind,gesto:gRes.gesto||null,muestras:gRes.muestras??null,max:gRes.max||null,err:gRes.err||null,fin:gRes.motivo||null,oculta:document.hidden});
+    // 6 preguntas seguidas sin datos de los audífonos: deja de intentarlo en este viaje (no tiene AirPods puestos o compatibles)
+    if(gRes.err&&!gRes.muestras){Q.headFail=(Q.headFail||0)+1;if(Q.headFail>=6)Q.noHead=true}else if(gRes.muestras)Q.headFail=0};
+  const porGesto=()=>{P.gesto=1;P.dijo=null;gestLog();pregAplicar(P,gRes.gesto);};
   try{
-    say(first?'Pregunta para aprender: '+text+' Di sí o no.':text,{force:true});
+    say(first?'Pregunta para aprender: '+text+' Di sí o no, o mueve la cabeza.':text,{force:true});
     for(let i=0;i<60&&(vBusy||vq.length);i++)await new Promise(r=>setTimeout(r,200));
+    gestStart();
     for(let intento=0;intento<2;intento++){
       if(intento)say('No te entendí. ¿Sí o no?',{force:true});
       for(let i=0;i<40&&(vBusy||vq.length);i++)await new Promise(r=>setTimeout(r,200));
+      if(gestOk()){porGesto();return}
       let heard='',err=null;
-      listening=true;$('listen').hidden=false;$('listenT').textContent=text+' (sí / no)';
-      try{const r=await Voz.listen({lang:'es-PE',maxSecs:5});heard=String((r&&r.text)||'').trim()}catch(e){err=String((e&&e.message)||e)}
-      listening=false;setTimeout(()=>{if(!listening)$('listen').hidden=true},1500);pumpVoice();
-      if(err){logEv('pregunta-sin-mic',{tipo:kind,err});pregNotif(P,text);return}
+      // con la pantalla bloqueada iOS no deja abrir el micrófono: si ya falló así, no pierde tiempo y espera el gesto
+      const skipMic=document.hidden&&Q.micBgFail>=2&&gest;
+      if(!skipMic){
+        listening=true;$('listen').hidden=false;$('listenT').textContent=text+' (sí / no)';
+        const lp=Voz.listen({lang:'es-PE',maxSecs:5}).then(r=>({r}),e=>({e}));
+        let w=await Promise.race([lp,gest?gest.then(()=>({g:1})):new Promise(()=>{})]);
+        if(w.g&&gestOk()){try{await Voz.stopListen()}catch(e){}await lp;listening=false;setTimeout(()=>{if(!listening)$('listen').hidden=true},1500);pumpVoice();porGesto();return}
+        if(w.g)w=await lp;
+        if(w.e)err=String((w.e&&w.e.message)||w.e);else heard=String((w.r&&w.r.text)||'').trim();
+        listening=false;setTimeout(()=>{if(!listening)$('listen').hidden=true},1500);pumpVoice();
+      }else err='micrófono no disponible con la pantalla bloqueada';
+      if(err){
+        if(!skipMic)logEv('pregunta-sin-mic',{tipo:kind,err,oculta:document.hidden});
+        if(document.hidden)Q.micBgFail=(Q.micBgFail||0)+1;
+        // notificación (iPhone / reloj) y a la vez espera el gesto de cabeza
+        const id=pregNotif(P,text);
+        if(gest){await gest;if(gestOk()&&Q.pend[id]){delete Q.pend[id];porGesto();return}gestLog()}
+        return;
+      }
+      if(!document.hidden)Q.micBgFail=0;
       const a=siNo(heard);
-      if(a){P.dijo=heard;pregAplicar(P,a);return}
+      if(a){P.dijo=heard;if(gest){Voz.cabezaParar&&Voz.cabezaParar().catch(()=>{});await gest;gestLog()}pregAplicar(P,a);return}
       // dijo otra cosa (por ejemplo «cuánto me falta» o «no preguntes más»): se atiende como comando
-      if(heard&&heard.split(' ').length>=2){logEv('pregunta',{tipo:kind,dijo:heard,es:'comando'});await handleVoice(heard);return}
+      if(heard&&heard.split(' ').length>=2){if(gest){Voz.cabezaParar&&Voz.cabezaParar().catch(()=>{});await gest}logEv('pregunta',{tipo:kind,dijo:heard,es:'comando'});await handleVoice(heard);return}
     }
+    if(gest){await gest;if(gestOk()){porGesto();return}gestLog()}
     logEv('pregunta',{tipo:kind,es:'sin respuesta'});
   }finally{Q.busy=false}
 }
@@ -3610,14 +3640,23 @@ function pregNotif(P,text){
   const id='q'+P.at;Q.pend[id]=P;
   for(const k in Q.pend)if(Date.now()-Q.pend[k].at>600000)delete Q.pend[k];
   watchSend({t:'pregunta',q:text,id,sino:true});
+  return id;
 }
+// pide el permiso de movimiento de los AirPods con la app abierta (en segundo plano iOS no lo puede mostrar)
+let cabezaVisto=false;
+function cabezaPermiso(){
+  if(cabezaVisto||!devMode||!NATIVE||document.hidden||typeof Voz.cabezaEstado!=='function')return;
+  cabezaVisto=true;
+  Voz.cabezaEstado().then(st=>{logEv('cabeza-estado',st);if(st&&st.permiso==='pendiente')Voz.cabeza({secs:1.5}).catch(()=>{})}).catch(()=>{cabezaVisto=false});
+}
+document.addEventListener('visibilitychange',cabezaPermiso);setTimeout(cabezaPermiso,3000);
 function pregRespNotif(id,si){const P=Q.pend[id];delete Q.pend[id];if(P)pregAplicar(P,si?'si':'no',true)}
 function pregAplicar(P,a,notif){
   const date=new Date().toISOString().slice(0,10),p=P.p;
   preguntas[QK(P.kind,p)]=[a==='si'?1:a==='no'?0:null,date];
   const ks=Object.keys(preguntas);if(ks.length>3000)for(const k of ks.slice(0,ks.length-3000))delete preguntas[k];
   store.set('preguntas',preguntas);
-  logEv('pregunta-respuesta',{tipo:P.kind,resp:a,dijo:P.dijo||null,notif:!!notif,lat:+p[0].toFixed(6),lon:+p[1].toFixed(6),mapaDecia:P.mapa||null});
+  logEv('pregunta-respuesta',{tipo:P.kind,resp:a,dijo:P.dijo||null,notif:!!notif,cabeza:!!P.gesto,lat:+p[0].toFixed(6),lon:+p[1].toFixed(6),mapaDecia:P.mapa||null});
   if(a==='nose'){say('Está bien.',{force:true});return}
   const si=a==='si';
   if(P.kind==='cy'){
