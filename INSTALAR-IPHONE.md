@@ -74,7 +74,9 @@ Con Apple ID gratis Sideloadly **quita la app del reloj** («Watch apps are curr
 
 Durante el viaje la app lo recibe en unos segundos, lo anota y te lo confirma (voz y notificación). El aviso pasa por ntfy.sh y solo lleva «cy», «st» o «gradas»: ni tu ubicación ni tu nombre.
 
-**3. Sensores del reloj (app Salud).** Instala **CicloLima-salud.ipa** en vez de CicloLima.ipa (trae el permiso de Salud) y en Ajustes → Apple Watch activa **Aprender de mi Apple Watch**. Después de cada viaje la app lee los pisos, pasos y pulso que midió el reloj: si subiste pisos a pie a mitad del camino, anota gradas ahí. Para más detalle, inicia en el reloj el entrenamiento **Ciclismo exterior**. Si Sideloadly da error con CicloLima-salud.ipa (el Apple ID gratis podría no permitir Salud), instala CicloLima.ipa: lo demás funciona igual.
+**3. Contestar con la cabeza (AirPods Pro o Max).** En modo desarrollador, cuando la app te pregunta algo en el viaje, asiente dos veces para «sí» o niega dos veces para «no». La primera vez pide permiso de **Movimiento y forma física**: toca **Permitir**.
+
+*(Los sensores del reloj desde la app Salud no se pueden con Apple ID gratis: iOS no da el permiso. Por eso ya no hay CicloLima-salud.ipa.)*
 
 **4. El viaje en la Pila inteligente.** Gira la corona hacia arriba: el viaje aparece como Actividad en vivo. Si no, en el iPhone: app Watch → **Pila inteligente** → **Actividades en vivo**.
 

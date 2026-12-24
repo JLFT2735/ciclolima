@@ -578,17 +578,20 @@ input[type=number]{-moz-appearance:textfield}
   <div class="sp sub" data-page="reloj" aria-hidden="true">
     <div class="sbar"><button class="sback" aria-label="Volver a Ajustes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Ajustes</button><b>Apple Watch</b><span></span></div>
     <div class="sscroll">
-      <p class="muted" style="margin:4px 6px 12px">Sin instalar nada en el reloj (con Apple ID gratis no se puede): el reloj vibra en cada giro, tiene botones para corregir el mapa y la app aprende de sus sensores.</p>
+      <p class="muted" style="margin:4px 6px 12px">Sin instalar nada en el reloj (con Apple ID gratis no se puede): el reloj vibra en cada giro y tiene botones para corregir el mapa.</p>
       <p class="label">1 · Avisos en el reloj</p>
       <div class="group list"><div class="li" style="display:block"><span>Con el <b>iPhone bloqueado</b>, los giros y las gradas llegan al reloj como notificación: vibra y trae los botones «Aquí SÍ / NO hay ciclovía» y «Hay gradas». La primera vez la app te pide permiso para notificaciones: toca <b>Permitir</b>.</span></div></div>
       <p class="label">2 · Botones en la esfera (app Atajos)</p>
       <div class="group list" id="atajoBox"></div>
       <p class="muted" style="margin:6px 6px 14px">Crea un atajo por botón: app <b>Atajos</b> → <b>+</b> → busca la acción <b>Obtener contenido de URL</b> → pega el enlace → arriba ponle el nombre (por ejemplo «No hay ciclovía») → en <b>ⓘ</b> activa <b>Mostrar en Apple Watch</b>. En el reloj: mantén presionada la esfera → <b>Editar</b> → <b>Complicaciones</b> → <b>Atajos</b> → elige el atajo. Durante el viaje, al tocarlo la app lo anota donde estás y te lo confirma. El aviso pasa por ntfy.sh y solo lleva «cy», «st» o «gradas»: ni tu ubicación ni tu nombre.</p>
+      <!-- Salud (sensores del reloj): con Apple ID gratis iOS no da el permiso; queda oculto hasta tener cuenta pagada -->
+      <div hidden id="saludBox">
       <p class="label">3 · Sensores del reloj (app Salud)</p>
       <div class="group list">
         <button class="li" id="bSalud" role="switch"><span>Aprender de mi Apple Watch: pisos, pasos y pulso</span><span class="tg" id="saludState"></span></button>
       </div>
       <p class="muted" id="saludNote" style="margin:6px 6px 14px">Después de cada viaje la app lee de Salud lo que midió tu reloj. Si subiste pisos a pie a mitad del camino (cargando el scooter), anota ahí unas gradas y ya no te manda por ahí. Para más detalle, inicia en el reloj el entrenamiento «Ciclismo exterior». Todo queda en tu iPhone.</p>
+      </div>
     </div>
   </div>
 

@@ -77,30 +77,20 @@ jobs:
           ls "$APP/Watch"     # debe estar CicloLimaWatch.app (Apple Watch)
           (cd out && zip -qry ../CicloLima.ipa Payload)
           ls -lh CicloLima.ipa
-          # segunda versión con permiso de Salud (sensores del Apple Watch). Si Sideloadly no la acepta con Apple ID gratis,
-          # se instala CicloLima.ipa normal. Se firma «ad hoc» solo para que Sideloadly vea el permiso; él la vuelve a firmar.
-          cp -R out out2
-          if codesign -f -s - --deep out2/Payload/App.app && codesign -f -s - --entitlements native/salud.entitlements out2/Payload/App.app; then
-            codesign -d --entitlements - out2/Payload/App.app
-            (cd out2 && zip -qry ../CicloLima-salud.ipa Payload)
-          else
-            echo '::warning title=Salud::no se pudo firmar CicloLima-salud.ipa; se publica igual a la normal'
-            cp CicloLima.ipa CicloLima-salud.ipa
-          fi
-          ls -lh CicloLima-salud.ipa
+          # (CicloLima-salud.ipa con native/salud.entitlements ya no se publica: con Apple ID gratis iOS no da el permiso de Salud.
+          #  Con una cuenta pagada: firmar ad hoc con esas entitlements, ver HISTORIAL v e y.)
 
       - uses: actions/upload-artifact@v4
         with:
           name: CicloLima-ipa
           path: |
             CicloLima.ipa
-            CicloLima-salud.ipa
 
       - name: Publicar en Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete app --yes --cleanup-tag || true
-          gh release create app CicloLima.ipa CicloLima-salud.ipa --target "${{ github.sha }}" \
+          gh release create app CicloLima.ipa --target "${{ github.sha }}" \
             --title "CicloLima para iPhone · versión ${{ github.run_number }}" \
-            --notes "Descarga CicloLima.ipa (o CicloLima-salud.ipa, con los sensores del Apple Watch) e instálala con Sideloadly (ver INSTALAR-IPHONE.md). Compilada el $(date -u '+%Y-%m-%d %H:%M') UTC desde ${GITHUB_SHA::7}."
+            --notes "Descarga CicloLima.ipa e instálala con Sideloadly (ver INSTALAR-IPHONE.md). Compilada el $(date -u '+%Y-%m-%d %H:%M') UTC desde ${GITHUB_SHA::7}."
