@@ -1,5 +1,6 @@
 # Compila la app de iPhone en una Mac de GitHub (gratis en repos públicos) y publica CicloLima.ipa
 # sin firmar en Releases → "app". Se instala desde Windows con Sideloadly y tu Apple ID.
+# Si GitHub la cancela (pasó el 28-dic), un commit vacío no la vuelve a lanzar: hay que tocar uno de los archivos de "paths".
 name: App iPhone
 
 on:
