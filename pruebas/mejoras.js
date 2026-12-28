@@ -95,6 +95,11 @@ module.exports = ({ mockNet, ok, setPg, closeSet, HOME, END, PTS, REPO }) => asy
   await page.fill('#battB', '62'); await page.click('#sumOk'); await wait(2);
   const bl = await ls('battLog');
   ok('batería: registro de salida, llegada y cálculo del viaje', bl[0].b === 62 && bl[0].est != null && bl.length === 2, JSON.stringify(bl[0]));
+  ok('batería: el viaje queda en su trayecto (de dónde a dónde)', !!bl[0].tk && bl[0].tk.includes('>'), JSON.stringify(bl[0]));
+  const tkr = await page.evaluate(sco => { const x = { sco, tk: 'home>work', a: 100, b: 76, km: 8.7, t: 1 }; battLearnTk(x); battLearnTk(x); const r1 = tkRate(sco, 'home>work');
+    battLearnTk({ sco, tk: 'home>work', a: 100, b: 78, km: 8.6, t: 2 }); battLearnTk({ sco, tk: 'home>work', a: 100, b: 99, km: 8.6, t: 3 }); const r2 = tkRate(sco, 'home>work');
+    return { n1: r1.n, n2: r2.n, pct: +r2.pct.toFixed(2) }; }, bl[0].sco);
+  ok('batería: aprende cuánto gasta cada trayecto (una vez por viaje, sin datos imposibles)', tkr.n1 === 1 && tkr.n2 === 2 && Math.abs(tkr.pct - 2.66) < 0.02, JSON.stringify(tkr));
   const reg = await page.evaluate(() => { const f = window.__log.files.filter(f => /^registros/.test(f.path)).slice(-1)[0]; return JSON.parse(f.data); });
   ok('registro del viaje: batería y fallo del micrófono con detalle', reg.bateriaViaje && reg.bateriaViaje.llegada === 62 && reg.ev.some(e => e[1] === 'mic-falla' && /BluetoothHFP/.test(e[2].detalle)), JSON.stringify(reg.bateriaViaje));
   await talk('batería 55');

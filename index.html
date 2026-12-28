@@ -1240,6 +1240,37 @@ function battLearn(sco,km,pct){
   x.m=[...(x.m||[]),[+km.toFixed(2),pct,Date.now()]].slice(-20);
   store.set('batt',batt);return true;
 }
+/* consumo por trayecto (pedido del 28-dic): «Casa → Trabajo» no gasta lo mismo que «Trabajo → Casa» (Lima baja hacia el mar).
+   Zona = casa / trabajo (a <300 m) o un cuadro de ~550 m. Por trayecto guarda los últimos 6 viajes con batería de salida y de llegada. */
+function tkZone(p){if(!p)return null;for(const k of ['home','work'])if(favs[k]&&dist([favs[k].lat,favs[k].lon],[p[0],p[1]])<300)return k;return Math.round(p[0]*200)+','+Math.round(p[1]*200)}
+function tkOf(f,t){const a=tkZone(f),b=tkZone(t);return a&&b&&a!==b?a+'>'+b:null}
+function tkName(tk){const n=z=>z==='home'?'Casa':z==='work'?'Trabajo':'otro lugar';const [a,b]=tk.split('>');return n(a)+' → '+n(b)}
+// % por km de ese trayecto: con 2+ viajes, la mediana; con 1, mitad eso y mitad el promedio general
+function tkRate(sco,tk){
+  const m=tk&&batt[sco]&&batt[sco].tr&&batt[sco].tr[tk];if(!m||!m.length)return null;
+  const rs=m.map(x=>x[1]/x[0]).sort((p,q)=>p-q),md=rs.length%2?rs[rs.length>>1]:(rs[rs.length/2-1]+rs[rs.length/2])/2;
+  if(m.length>=2)return{pct:md,n:m.length};
+  const sc=SCOOTERS.find(s=>s.id===sco),g=sc&&battWhkm(sc);
+  return{pct:g?(md+g/sc.wh*100)/2:md,n:1};
+}
+// un viaje con batería de salida y de llegada → muestra de su trayecto (una sola vez por viaje)
+function battLearnTk(bl){
+  if(!bl||bl.tkOk||!bl.tk||bl.a==null||bl.b==null||!(bl.a>bl.b)||!(bl.km>=1))return;
+  const k=(bl.a-bl.b)/bl.km;if(k<0.5||k>12)return;   // no creíble (cargó en medio o mal anotado)
+  const x=batt[bl.sco]||(batt[bl.sco]={km:0,pct:0});x.tr=x.tr||{};
+  x.tr[bl.tk]=[...(x.tr[bl.tk]||[]),[bl.km,bl.a-bl.b,bl.t]].slice(-6);
+  bl.tkOk=1;store.set('batt',batt);store.set('battLog',battLog);
+  appLog('bateria-trayecto',{tk:bl.tk,km:bl.km,gasto:bl.a-bl.b,porKm:+k.toFixed(2),n:x.tr[bl.tk].length});
+}
+// la primera vez: los viajes que ya tienen batería de salida y llegada se ubican en su trayecto (por la fecha del viaje)
+function battTkSeed(){
+  if(store.get('battTkSeed',false)||!battLog)return;
+  for(const bl of battLog.slice().reverse()){if(bl.tk||bl.a==null||bl.b==null)continue;
+    const t=trips.find(x=>x.veh==='scooter'&&Math.abs(x.date-bl.t)<15*60000);
+    if(t&&t.fLat!=null&&t.tLat!=null){bl.tk=tkOf([t.fLat,t.fLon],[t.tLat,t.tLon]);battLearnTk(bl)}}
+  store.set('battLog',battLog);store.set('battTkSeed',true);
+}
+setTimeout(()=>{try{battTkSeed()}catch(e){}},2500);
 // odómetro de este momento, contando lo que llevas del viaje en curso
 const odoNow=sco=>(odo[sco]||0)+(sco!==scoId?0:navOn&&trip?(trip.dist||0)/1000:recOn&&rec?(rec.dist||0)/1000:0);
 /* registro de batería por viaje: con cuánto saliste, con cuánto llegaste y lo que había calculado la app */
@@ -1258,12 +1289,16 @@ function battLogSet(i,b){
   const first=x.b==null;x.b=b;store.set('battLog',battLog);
   if(battReads.every(r=>r.t<x.t-5000||r.sco!==x.sco)){battRead(b,x.sco,x.fin)}   // es el dato más nuevo: también corrige la batería de ahora
   else if(first&&x.a!=null&&x.a>b&&x.km>=1)battLearn(x.sco,x.km,x.a-b);
+  battLearnTk(x);
 }
 function renderBattLog(){
   if(!battLog)battLogSeed();
   const el=$('battHist');if(!el)return;$('battHistBox').hidden=vehicle!=='scooter';
   const sc=scoNow(),own=battWhkm(sc),rate=energy({len:1000,ascend:0},sc).pct,n=((batt[scoId]||{}).m||[]).length;
   $('battSum').textContent=own?`Tu scooter gasta ${rate.toFixed(1).replace('.',',')}% por km: con 100% recorres unos ${Math.round(100/rate)} km.${n?' Medido con '+n+(n===1?' viaje.':' viajes.'):''}`:'Aún uso el dato del fabricante. Anota con cuánta batería sales y con cuánta llegas, y lo calibro.';
+  battTkSeed();
+  const trs=Object.entries((batt[scoId]||{}).tr||{}).map(([k,m])=>{const r=tkRate(scoId,k);return r?`${tkName(k)}: ${r.pct.toFixed(1).replace('.',',')}% por km (${m.length} ${m.length===1?'viaje':'viajes'})`:''}).filter(Boolean);
+  if(trs.length)$('battSum').textContent+=' Por trayecto: '+trs.join(' · ')+'.';
   el.innerHTML=battLog.length?battLog.slice(0,15).map((x,i)=>{const d=new Date(x.t);return `<div class="li bh"><span>${d.getDate()}/${d.getMonth()+1} · ${String(x.km.toFixed(1)).replace('.',',')} km<small>${x.a!=null?'saliste con '+x.a+'%':'sin dato de salida'}${x.est!=null?' · calculé '+x.est+'%':''}</small></span><label>llegaste <input type="number" inputmode="numeric" min="0" max="100" data-bh="${i}" value="${x.b??''}" placeholder="—" aria-label="Batería al llegar">%</label></div>`}).join(''):'<div class="li"><span style="color:var(--ink2)">Aún no hay viajes en scooter.</span></div>';
 }
 // aprox = leída por rayitas (cada raya ≈ 20%): sirve para estimar, pero no para aprender el consumo
@@ -1273,7 +1308,7 @@ function battRead(pct,sco,km,aprox){
   // bajó la batería y recorriste ≥1 km: eso gastó (si subió, la cargaste: no se aprende nada)
   if(prev&&!aprox&&!prev.aprox&&km-prev.km>=1&&prev.pct>pct)learned=battLearn(sco,km-prev.km,prev.pct-pct);
   const r={t:Date.now(),pct,sco,km:+km.toFixed(2)};if(aprox)r.aprox=1;
-  if(!aprox&&battLog){const l=battLog.find(x=>x.sco===sco);if(l&&l.b==null&&Math.abs(l.fin-km)<0.3&&(l.a==null||pct<l.a)&&Date.now()-l.t<12*3600e3){l.b=pct;store.set('battLog',battLog);appLog('bateria-llegada-deducida',{b:pct,km:l.km})}}
+  if(!aprox&&battLog){const l=battLog.find(x=>x.sco===sco);if(l&&l.b==null&&Math.abs(l.fin-km)<0.3&&(l.a==null||pct<l.a)&&Date.now()-l.t<12*3600e3){l.b=pct;store.set('battLog',battLog);appLog('bateria-llegada-deducida',{b:pct,km:l.km});battLearnTk(l)}}
   battReads.push(r);battReads=battReads.slice(-40);store.set('battReads',battReads);
   return learned;
 }
@@ -1556,8 +1591,11 @@ function energy(r,sc){
   const learned=battWhkm(sc);
   const realKm=learned?sc.wh/learned:sc.real?sc.km:sc.km*CITY,whkm=learned||sc.wh/realKm;
   // con consumo medido, las subidas ya están dentro del promedio: solo se suma la mitad
-  const wh=r.len/1000*whkm+(r.ascend||0)*CLIMB_WH_PER_M*(learned?0.5:1);
-  return{wh,pct:wh/sc.wh*100,cost:wh/1000*KWH_PRICE,whkm,realKm,trips:Math.floor(sc.wh/wh),learned:!!learned};
+  let wh=r.len/1000*whkm+(r.ascend||0)*CLIMB_WH_PER_M*(learned?0.5:1);
+  // si ya hizo este trayecto (p. ej. Casa → Trabajo) con batería anotada, usa lo que gastó ahí: ya incluye subidas, bajadas y el sentido
+  const tr=r.pts&&r.pts.length>1?tkRate(sc.id,tkOf(r.pts[0],r.pts[r.pts.length-1])):null;
+  if(tr)wh=r.len/1000*tr.pct/100*sc.wh;
+  return{wh,pct:wh/sc.wh*100,cost:wh/1000*KWH_PRICE,whkm,realKm,trips:Math.floor(sc.wh/wh),learned:!!learned,tramo:tr?tr.n:0};
 }
 const soles=v=>'S/ '+v.toFixed(2).replace('.',',');
 function renderVehicle(){
@@ -2537,7 +2575,7 @@ function finishNav(arrived){
       if(arrived&&!T.resumed&&(!T.rerouted||(T.len0&&Math.abs(d-T.len0)<T.len0*0.12)))todMsg=updateTod(T.start,time,T.pred);
     }
     saveLearn();
-    showSummary(arrived?'Llegaste':'Viaje terminado',time,d,vehicle);
+    showSummary(arrived?'Llegaste':'Viaje terminado',time,d,vehicle,T.f,me&&me.acc<60?[me.lat,me.lon]:T.t);
     const known=Object.values(sigs).filter(x=>x.n>=2).length;
     $('sumNote').textContent=(save?`Guardado. La app aprendió tu velocidad en ciclovía, pista, semáforos y en cada zona por la que pasaste.${known?` Ya conoce ${known} semáforos de tus rutas.`:''}${todMsg}`:'Viaje muy corto: no se guardó.')+(T.bgGaps?' Hubo momentos sin señal GPS: esos tramos no se usaron para aprender.':'')+' El registro del viaje quedó en Ajustes → Registro de viajes.';
     const pa=T.path,end=pa.length?[pa[pa.length-1][0],pa[pa.length-1][1]]:T.t;
@@ -2555,19 +2593,24 @@ function finishNav(arrived){
   if(route){doneLine.setLatLngs([]);drawRoutes(true)}
 }
 let lastSum=null;
-function showSummary(title,time,d,veh){
+function showSummary(title,time,d,veh,pf,pt){
   const sco=scoId;lastSum={d,veh,sco};
+  const tk=tkOf(pf,pt);
   // scooter: el viaje (navegado o grabado) suma al odómetro → la batería estimada baja sola
   if(veh==='scooter'&&d>0){
-    const b0=battEst(sco);odo[sco]=(odo[sco]||0)+d/1000;store.set('odo',odo);const b1=battEst(sco);
+    const b0=battEst(sco);odo[sco]=(odo[sco]||0)+d/1000;store.set('odo',odo);let b1=battEst(sco);
+    const tr=tkRate(sco,tk);if(tr&&b0&&b1)b1={...b1,pct:Math.max(0,Math.min(100,b0.pct-d/1000*tr.pct))};   // lo que suele gastar en este trayecto
     Object.assign(lastSum,{kmEnd:odo[sco],b0,b1});
     if(!battLog)battLogSeed();
-    if(d>500){battLog.unshift({t:Date.now(),sco,km:+(d/1000).toFixed(2),fin:+odo[sco].toFixed(2),a:b0&&b0.real?Math.round(b0.pct):null,b:null,est:b1?Math.round(b1.pct):null,min:Math.round(time/60)});battLog=battLog.slice(0,60);store.set('battLog',battLog);lastSum.bl=battLog[0]}
+    if(d>500){battLog.unshift({t:Date.now(),sco,km:+(d/1000).toFixed(2),fin:+odo[sco].toFixed(2),a:b0&&b0.real?Math.round(b0.pct):null,b:null,est:b1?Math.round(b1.pct):null,min:Math.round(time/60),tk});battLog=battLog.slice(0,60);store.set('battLog',battLog);lastSum.bl=battLog[0]}
   }
   $('sumTitle').textContent=title;$('sumTime').textContent=fmtDur(time);$('sumDist').textContent=(d/1000).toFixed(1).replace('.',',')+' km';
   $('sumSpd').textContent=time>30&&d>50?(d/time*3.6).toFixed(1).replace('.',','):'—';
   $('sumTip').hidden=true;$('sumTip').innerHTML='';$('sumAI').hidden=true;$('sumAI').innerHTML='';
   $('battBox').hidden=!(veh==='scooter'&&d>300);$('battA').value='';$('battB').value='';
+  // trayecto con pocos datos: pide la batería de llegada (con voz si estás con los AirPods)
+  if(veh==='scooter'&&d>2000&&tk){const n=((batt[sco]&&batt[sco].tr&&batt[sco].tr[tk])||[]).length;
+    if(n<3){say('Cuando puedas, anota con cuánta batería llegaste. Así aprendo cuánto gasta el trayecto '+tkName(tk)+'.',{force:true})}}
   $('battT').textContent=lastSum.b0&&lastSum.b0.real?`Saliste con ${Math.round(lastSum.b0.pct)}%. ¿Con cuánta batería llegaste?`:'¿Con cuánta batería llegaste?';
   $('battA').parentNode.hidden=!!(lastSum.b0&&lastSum.b0.real);$('battA').placeholder=lastSum.b0?'≈'+Math.round(lastSum.b0.pct):'—';$('battB').placeholder=lastSum.b1?'≈'+Math.round(lastSum.b1.pct):'—';
   $('sumSheet').style.display='flex';
@@ -2583,7 +2626,7 @@ $('sumOk').onclick=()=>{
     if($('battB').value!==''&&b>=0&&b<=100)learned=battRead(b,S.sco,S.kmEnd)||learned;
     if(S.bl){if(a>0&&a<=100)S.bl.a=a;if($('battB').value!==''&&b>=0&&b<=100)S.bl.b=b;store.set('battLog',battLog);
       if(lastLog){lastLog.bateriaViaje={salida:S.bl.a,llegada:S.bl.b,calculada:S.bl.est,km:S.bl.km};logWrite(lastLogName,lastLog)}
-      appLog('bateria-viaje',S.bl)}
+      appLog('bateria-viaje',S.bl);battLearnTk(S.bl)}
     if(a||$('battB').value!==''){renderSettings();if(routes.length)renderRoutes()}
     if(learned){const sc=SCOOTERS.find(s=>s.id===S.sco);toast(`Aprendido: ${sc?sc.name.replace(/\s*\(.*\)/,''):'scooter'} gasta ~${(battWhkm(sc)||0).toFixed(1).replace('.',',')} Wh/km`,3500)}
   }
@@ -2716,7 +2759,7 @@ async function finishRec(recovered){
   // el tiempo quieto después de llegar no cuenta (ni para el tiempo, ni para aprender semáforos, ni para el consejo)
   if(r0.moveT&&end-r0.moveT>60000&&r0.moveI!=null){logEv('fin-recortado',{quieto:Math.round((end-r0.moveT)/1000)});pts=pts.slice(0,r0.moveI+1);end=r0.moveT}
   const time=(end-r0.start)/1000,d=r0.dist;
-  showSummary('Viaje grabado',time,d,r0.veh);
+  showSummary('Viaje grabado',time,d,r0.veh,pts[0],pts[pts.length-1]);
   if(!recovered)logFinish({time:Math.round(time),dist:Math.round(d),puntos:pts.length});
   if(!(d>500&&time>120&&pts.length>=5)){$('sumNote').textContent='Viaje muy corto: no se guardó.';return}
   // empezada sola y a más de 24 km/h de media: ibas en auto o bus, no se aprende de eso
@@ -3034,7 +3077,7 @@ function navTick(){
 }
 
 /* ---------- copia de seguridad de lo aprendido ---------- */
-const BACKUP_KEYS=['mapa','llegadas','battLog','semMio','gradasMio','devMode','autoRec','calles','gusto','favs','trips','learn','sigs','tod','picks','tracks','zones','batt','battReads','odo','prio','rotOn','speedSel','vehicle','scoId','voiceCfg','showCyc','musicMode','relojTema','atajosOn','saludOn'];
+const BACKUP_KEYS=['mapa','llegadas','battLog','semMio','gradasMio','devMode','autoRec','calles','gusto','favs','trips','learn','sigs','tod','picks','tracks','zones','batt','battReads','odo','prio','rotOn','speedSel','vehicle','scoId','voiceCfg','showCyc','musicMode','relojTema','atajosOn','saludOn','preguntas','pregConf'];
 
 /* ---------- registro detallado de cada viaje (para revisar fallas y mejorar la app) ----------
    GPS segundo a segundo (precisión, velocidad, rumbo, altura), brújula, ruta y tramos, lo que dijo la voz,
@@ -3531,7 +3574,22 @@ renderSalud();
 const Q={trip:null,n:0,last:0,off:false,busy:false,pend:{},prevP:null,since:0,prevB:null,stopT:null,stopP:null,slowT:null,slowP:null,startP:null,cySeen:false};
 let preguntas=store.get('preguntas',{});   // 'tipo:celda' → [respuesta 1|0|null, fecha]
 const QK=(k,p)=>k+':'+ckey(p[0],p[1]);
-function pregHecha(k,p){const x=preguntas[QK(k,p)];return x&&Date.now()-Date.parse(x[1])<90*864e5}
+// ya preguntado aquí o a <60 m (en cualquier sentido) en los últimos 90 días
+function pregHecha(k,p){
+  for(const c of nearCells(ckey(p[0],p[1]))){const x=preguntas[k+':'+c];if(!x||Date.now()-Date.parse(x[1])>=90*864e5)continue;
+    const [a,b]=c.split(',').map(Number);if(dist(p,[a/CK,b/CK])<60)return true}
+  return false;
+}
+// cuánto acierta el mapa de ciclovías por tipo («cy» = dice que hay, «st» = dice que no): últimas 10 respuestas, 1 = acertó
+let pregConf=store.get('pregConf',null);
+if(!pregConf){pregConf={cy:[],st:[]};   // la primera vez se arma con las respuestas que ya diste (registro de la app)
+  try{let why=null;for(const e of alog){if(e[1]==='pregunta'&&e[2]&&e[2].why)why=e[2].why;
+    else if(e[1]==='pregunta-respuesta'&&e[2]&&e[2].tipo==='cy'&&e[2].mapaDecia&&why&&why!=='cambio'&&(e[2].resp==='si'||e[2].resp==='no')){
+      const x=pregConf[e[2].mapaDecia];if(x){x.push((e[2].resp==='si')===(e[2].mapaDecia==='cy')?1:0);if(x.length>10)x.shift()}why=null}}}catch(e){}
+  store.set('pregConf',pregConf)}
+function pregConfAdd(t,ok){const x=pregConf[t];if(!x)return;x.push(ok?1:0);if(x.length>10)x.shift();store.set('pregConf',pregConf)}
+// el mapa ya acierta: ≥6 respuestas y a lo más 1 error (desde ahí solo pregunta en cambios y «posibles ciclovías»)
+function pregConfia(t){const x=pregConf[t]||[];return x.length>=6&&x.filter(v=>!v).length<=1}
 function cycBelief(p,brg){
   const m=mapaAt(p,brg);if(m)return{t:m,mine:1};
   if(navOn&&route&&route.runs){const n=nearestOnRoute(p);if(n.d<30){const k=runAt(n.along),r=k!=null&&route.runs[k];if(r)return{t:r.t==='cy'?'cy':'st',q:!!r.q}}}
@@ -3549,9 +3607,15 @@ function knownSignal(p){
 function pregTick(){
   if(!devMode||!(navOn||recOn)||!me||!(me.acc<25))return;
   const now=Date.now(),p=[me.lat,me.lon],t0=tlog?tlog.start:null;
-  if(Q.trip!==t0){Object.assign(Q,{trip:t0,n:0,last:now-45000,off:false,prevP:null,since:0,prevB:null,stopT:null,slowT:null,startP:p,cySeen:false,noHead:false,headFail:0});cabezaPermiso()}
+  if(Q.trip!==t0){Object.assign(Q,{trip:t0,n:0,last:now-45000,off:false,prevP:null,since:0,prevB:null,stopT:null,slowT:null,startP:p,cySeen:false,noHead:false,headFail:0,trail:[],fill:null});cabezaPermiso()}
   if(Q.prevP){const d=dist(Q.prevP,p);if(d<200)Q.since+=d}
   Q.prevP=p;
+  // camino reciente (~80 m) para anotar también lo de atrás al contestar
+  Q.trail=(Q.trail||[]).concat([p]);while(Q.trail.length>2&&dist(Q.trail[0],p)>80)Q.trail.shift();
+  // después de contestar sigue anotando lo de adelante mientras el mapa no cambie
+  if(Q.fill){const F=Q.fill,d=dist(F.last,p),osm=nearCyc(p,heading||0)?'cy':'st';
+    if(d>200||osm!==F.osm||F.left<=0)Q.fill=null;
+    else if(d>=10){for(const k of cellsAlong([F.last,p]))mapa[k]=[F.t,Math.round(bearing(F.last,p)),F.date];F.left-=d;F.last=p;store.set('mapa',mapa)}}
   const spd=me.spd,brg=heading||0;
   // detenido / a paso de caminar
   if(spd!=null&&spd<0.6){if(!Q.stopT){Q.stopT=now;Q.stopP=p}}else Q.stopT=null;
@@ -3572,7 +3636,9 @@ function pregTick(){
   if(!(spd>2))return;
   const b=cycBelief(p,brg),cambio=Q.prevB&&Q.prevB.t!==b.t&&!b.mine;Q.prevB=b;
   if(b.mine||pregHecha('cy',p))return;
-  const why=!Q.cySeen&&fromStart>150?'inicio':cambio?'cambio':b.q?'posible':Q.since>700?'tramo':null;
+  let why=!Q.cySeen&&fromStart>150?'inicio':cambio?'cambio':b.q?'posible':Q.since>700?'tramo':null;
+  // donde el mapa ya acierta siempre no gasta preguntas en «inicio» ni «tramo»
+  if((why==='inicio'||why==='tramo')&&pregConfia(b.t)){if(why==='inicio')Q.cySeen=true;Q.since=0;why=null}
   if(!why)return;
   Q.cySeen=true;Q.since=0;
   preguntar('cy',why==='cambio'&&b.t==='cy'?'¿Aquí empieza una ciclovía?':why==='cambio'?'¿Aquí termina la ciclovía?':'¿Aquí hay ciclovía?',p,brg,{why,mapa:b.t});
@@ -3587,7 +3653,7 @@ function siNo(text){
 }
 async function preguntar(kind,text,p,brg,extra={}){
   Q.busy=true;Q.last=Date.now();Q.n++;
-  const first=Q.n===1,P={kind,p,brg,at:Date.now(),from:me?[me.lat,me.lon]:p,...extra};
+  const first=Q.n===1,P={kind,p,brg,at:Date.now(),from:me?[me.lat,me.lon]:p,trail:Q.trail?Q.trail.slice(0,-1):null,...extra};
   logEv('pregunta',{tipo:kind,lat:+p[0].toFixed(6),lon:+p[1].toFixed(6),...extra});
   // gesto con los AirPods: asentir = sí, negar = no (escucha a la vez que el micrófono)
   let gest=null,gRes=null;
@@ -3665,9 +3731,15 @@ function pregAplicar(P,a,notif){
   if(P.kind==='cy'){
     // «¿termina la ciclovía?» → sí = desde aquí no hay
     const t=P.why==='cambio'&&P.mapa==='st'?(si?'st':'cy'):(si?'cy':'st');
-    const path=[P.from];if(me&&dist(P.from,[me.lat,me.lon])<(notif?60:150))path.push([me.lat,me.lon]);   // contestada tarde en la notificación: solo cerca de donde preguntó
-    const b=path.length>1&&dist(path[0],path[1])>12?bearing(path[0],path[1]):P.brg;
+    // ¿el mapa (OSM) acertó? si acierta siempre en un tipo de calle, deja de preguntar por tramos así (pregConfia)
+    if(P.why!=='cambio'&&P.mapa)pregConfAdd(P.mapa,(t==='cy')===(P.mapa==='cy'));
+    // lo de atrás (hasta 80 m; en un cambio no, porque ahí justo cambia) + lo recorrido hasta contestar
+    const path=(P.why!=='cambio'&&!notif&&P.trail?P.trail.slice():[]).concat([P.from]);
+    if(me&&dist(P.from,[me.lat,me.lon])<(notif?60:150))path.push([me.lat,me.lon]);   // contestada tarde en la notificación: solo cerca de donde preguntó
+    const b=path.length>1&&dist(path[0],path[path.length-1])>12?bearing(path[0],path[path.length-1]):P.brg;
     for(const k of path.length>1?cellsAlong(path):[ckey(p[0],p[1])])mapa[k]=[t,Math.round(b),date];
+    // y lo de adelante: sigue anotando ~150 m mientras el mapa no cambie (pregFill en pregTick)
+    if(!notif&&me)Q.fill={t,left:150,last:[me.lat,me.lon],osm:nearCyc([me.lat,me.lon],P.brg)?'cy':'st',date};
     store.set('mapa',mapa);renderCycBox();
     if(route){markFotos(applyMapa(route));paintRoute(route);announced={}}
     say(t==='cy'?'Gracias. Anotado: aquí hay ciclovía.':'Gracias. Anotado: aquí no hay ciclovía.',{force:true});
@@ -3681,7 +3753,7 @@ function pregAplicar(P,a,notif){
     say(si?'Gracias. Ya no te mando por aquí con el scooter.':'Gracias.',{force:true});
   }
 }
-window.siNo=siNo;window.__Q=Q;   // (para las pruebas)
+window.siNo=siNo;window.__Q=Q;window.tkRate=tkRate;window.tkOf=tkOf;window.battLearnTk=battLearnTk;window.energy=energy;window.pregConfia=pregConfia;window.pregConfAdd=pregConfAdd;   // (para las pruebas)
 function voiceSem(on){
   if(!me||!(me.acc<40)){reply('Aún no tengo buena señal de GPS.');return}
   for(const q in semMio){const [a,b]=q.split(',').map(Number);if(dist([a,b],[me.lat,me.lon])<25)delete semMio[q]}

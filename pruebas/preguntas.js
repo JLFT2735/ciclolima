@@ -72,20 +72,28 @@ module.exports = ({ mockNet, ok, HOME, PTS, REPO }) => async browser => {
   ok('preguntas: asentir con los AirPods contesta «sí» sin tocar nada', rs.length > nr && ult[2].resp === 'si' && ult[2].cabeza === true && !ult[2].notif, nr + ' ' + rs.length + ' ' + JSON.stringify(ult));
   ok('preguntas: el gesto quita la pregunta pendiente de la notificación', (await page.evaluate(() => Object.keys(window.__Q.pend).length)) === 0);
   // 3c) con micrófono: negar con la cabeza mientras escucha → «no»
-  await page.evaluate(() => { window.__Q.last = 0; window.__Q.since = 800; window.__gesto = 'no'; });
-  for (let i = 19; i <= 21; i++) { await page.clock.runFor(8000); await send(PTS[i]); await wait(2); }
+  await page.evaluate(() => { window.__Q.last = 0; window.__Q.since = 800; window.__Q.fill = null; window.__gesto = 'no'; });
+  for (let i = 24; i <= 26; i++) { await page.clock.runFor(8000); await send(PTS[i]); await wait(2); }
   await wait(8);
   const rs2 = (await ev()).filter(e => e[1] === 'pregunta-respuesta'), u2 = rs2[rs2.length - 1];
   ok('preguntas: negar con la cabeza contesta «no»', rs2.length > rs.length && u2[2].resp === 'no' && u2[2].cabeza === true, JSON.stringify(u2));
   ok('preguntas: se registra lo que midieron los AirPods', (await ev()).some(e => e[1] === 'pregunta-cabeza' && e[2].muestras === 50));
 
+  // 3d) aprende más que el punto: lo de atrás y ~150 m hacia adelante quedan en Mi mapa (ya no pregunta ahí)
+  const cel = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mapa') || '{}')).length);
+  ok('preguntas: cada respuesta anota también lo de atrás y lo de adelante (≥5 celdas)', cel >= 5, String(cel));
+  // 3e) si el mapa acierta siempre, deja de preguntar por tramos (solo en cambios y posibles ciclovías)
+  const conf = await page.evaluate(() => { const pc = JSON.parse(localStorage.getItem('pregConf') || '{}'); return pc; });
+  ok('preguntas: guarda cuánto acierta el mapa', conf && Array.isArray(conf.cy) && Array.isArray(conf.st) && conf.cy.length + conf.st.length >= 2, JSON.stringify(conf));
+
+  ok('preguntas: tras 6 aciertos del mapa deja de preguntar por tramos; un 2.º error lo vuelve a activar', await page.evaluate(() => { const r = []; r.push(pregConfia('cy')); for (let i = 0; i < 6; i++) pregConfAdd('cy', true); r.push(pregConfia('cy')); pregConfAdd('cy', false); r.push(pregConfia('cy')); pregConfAdd('cy', false); r.push(pregConfia('cy')); return r.join(','); }) === 'false,true,true,false');
   // 4) «no preguntes más» la apaga en este viaje
-  await page.evaluate(() => { window.__Q.last = 0; window.__Q.since = 800; window.__heard.push('no preguntes más'); });
-  for (let i = 22; i <= 24; i++) { await page.clock.runFor(8000); await send(PTS[i]); await wait(2); }
+  await page.evaluate(() => { window.__Q.last = 0; window.__Q.since = 800; window.__Q.fill = null; window.__heard.push('no preguntes más'); });
+  for (let i = 30; i <= 32; i++) { await page.clock.runFor(8000); await send(PTS[i]); await wait(2); }
   await wait(8);
   const n4 = await nPreg();
   await page.evaluate(() => { window.__Q.last = 0; window.__Q.since = 800; });
-  for (let i = 25; i <= 28; i++) { await page.clock.runFor(8000); await send(PTS[i]); await wait(2); }
+  for (let i = 36; i <= 39; i++) { await page.clock.runFor(8000); await send(PTS[i]); await wait(2); }
   await wait(6);
   ok('preguntas: «no preguntes más» las apaga hasta el próximo viaje', /no te pregunto más en este viaje/.test(await spoken()) && (await nPreg()) === n4, n4 + ' ' + (await nPreg()));
 
