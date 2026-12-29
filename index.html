@@ -1215,6 +1215,25 @@ function trackFrom(a,b){
   }
   return best;
 }
+/* tu salida de siempre (pedido del 29-dic): de casa o del trabajo sales casi siempre por las mismas calles, vayas adonde vayas.
+   Busca tus caminos que pasan por donde estás (o empiezan a <300 m) y toma su primer ~1,1 km. Si esa salida va hacia tu destino
+   (no te desvía más de 25 %) y la hiciste 2 veces o más, se calcula una ruta que empieza por ahí. */
+function salidaFor(a,b){
+  const A=[a.lat,a.lon],B=[b.lat,b.lon],dAB=dist(A,B);if(dAB<1500)return null;
+  const P=x=>Array.isArray(x)?x:[x.lat,x.lon],opts=[];
+  for(const tr of tracks)for(const rev of [false,true]){
+    let q=[tr.f,...(tr.via||[]),tr.t].map(P);if(rev)q=q.reverse();
+    let bi=-1;if(dist(q[0],A)<300)bi=0;else{let bd=100;for(let i=0;i<q.length-1;i++){const d=segDist(A,q[i],q[i+1]);if(d<bd){bd=d;bi=i}}}
+    if(bi<0)continue;
+    const pts=[];let m=0,prev=A;
+    for(let i=bi+1;i<q.length;i++){m+=dist(prev,q[i]);prev=q[i];if(dist(q[i],A)<120)continue;if(dist(q[i],B)<300)break;pts.push(q[i]);if(m>=1100)break}
+    if(!pts.length)continue;const E=pts[pts.length-1];
+    if(dist(A,E)+dist(E,B)>dAB*1.25+150)continue;   // esa salida va para otro lado
+    opts.push({pts,E,w:(tr.n||1)*(rev?0.7:1)});
+  }
+  let best=null;for(const o of opts){const w=opts.filter(x=>dist(x.E,o.E)<200).reduce((t,x)=>t+x.w,0);if(!best||w>best.w)best={...o,w}}
+  return best&&best.w>=2?{via:best.pts.map(x=>({lat:x[0],lon:x[1]})),n:+best.w.toFixed(1)}:null;
+}
 /* qué priorizar al recomendar */
 let prio=store.get('prio','bal');
 const PRIO={fast:{cy:0.25,t:2.5,l:it('bolt','Llegar rápido')},bal:{cy:1,t:0.7,l:it('scale','Equilibrado')},safe:{cy:1.4,t:0.35,l:it('shield','Más ciclovía')}};
@@ -1805,7 +1824,7 @@ function gradasLoad(j){
 fetch('gradas.json').then(r=>r.ok?r.json():null).then(j=>{gradasLoad(j);if(gradas)appLog('gradas',{n:gradas.ways.length,base:gradas.base});
   if(route&&navOn){applyGradas(route);paintRoute(route)}}).catch(()=>{});
 // distancia (m) de p al segmento a-b y qué fracción del segmento
-function segDist(p,a,b){const kx=Math.cos(rad(p[0]))*111320,ky=110540,ax=(a[1]-p[1])*kx,ay=(a[0]-p[0])*ky,dx=(b[1]-a[1])*kx,dy=(b[0]-a[0])*ky,l=dx*dx+dy*dy;
+function segDistT(p,a,b){const kx=Math.cos(rad(p[0]))*111320,ky=110540,ax=(a[1]-p[1])*kx,ay=(a[0]-p[0])*ky,dx=(b[1]-a[1])*kx,dy=(b[0]-a[0])*ky,l=dx*dx+dy*dy;
   const t=l?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/l)):0;return[Math.hypot(ax+t*dx,ay+t*dy),t]}
 function routeSegIdx(r){const m=new Map(),P=r.pts;
   for(let i=0;i+1<P.length;i++){const n=Math.max(1,Math.ceil(dist(P[i],P[i+1])/100));
@@ -1814,7 +1833,7 @@ function routeSegIdx(r){const m=new Map(),P=r.pts;
 // lo más cerca que pasa la ruta de p: {d, at = metros desde el inicio}
 function nearOnRoute(p,r,si){const a=Math.floor(p[0]/GCELL),b=Math.floor(p[1]/GCELL);let best={d:1e9,at:0};const seen=new Set();
   for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(const i of si.get((a+x)+','+(b+y))||[]){if(seen.has(i))continue;seen.add(i);
-    const [d,t]=segDist(p,r.pts[i],r.pts[i+1]);if(d<best.d)best={d,at:r.cum[i]+t*(r.cum[i+1]-r.cum[i])}}
+    const [d,t]=segDistT(p,r.pts[i],r.pts[i+1]);if(d<best.d)best={d,at:r.cum[i]+t*(r.cum[i+1]-r.cum[i])}}
   return best}
 function applyGradas(r){
   if(!r||!r.pts||r.pts.length<2||!r.cum)return r;
@@ -1881,8 +1900,10 @@ const fetchT=(u,o={},ms=9000)=>{const c=new AbortController(),t=setTimeout(()=>c
 async function brouter(a,b,profile,alt,via=[]){
   const pid=profile==='max'?await getMaxcyc():profile;
   const lonlats=[a,...via,b].map(p=>`${p.lon.toFixed(6)},${p.lat.toFixed(6)}`).join('|');
-  const r=await fetchT(`https://brouter.de/brouter?lonlats=${lonlats}&profile=${pid}&alternativeidx=${alt}&format=geojson${profile==='max'?'':'&profile:allow_steps=0'}`);
-  if(!r.ok)throw new Error('brouter');const g=await r.json();
+  let r=await fetchT(`https://brouter.de/brouter?lonlats=${lonlats}&profile=${pid}&alternativeidx=${alt}&format=geojson${profile==='max'?'':'&profile:allow_steps=0'}`);
+  if(!r.ok&&profile==='max'&&r.status===400&&!via.length){maxcycId=null;const p2=await getMaxcyc();appLog('perfil-renovado',{antes:pid,ahora:p2});
+    r=await fetchT(`https://brouter.de/brouter?lonlats=${lonlats}&profile=${p2}&alternativeidx=${alt}&format=geojson`)}
+  if(!r.ok){let t='';try{t=(await r.text()).slice(0,120)}catch(e){}appLog('brouter-error',{status:r.status,perfil:profile,via:via.length,msg:t});throw new Error('brouter')}const g=await r.json();
   const f=g.features[0],pr=f.properties;
   const pts=f.geometry.coordinates.map(p=>[p[1],p[0]]);const c=cumDist(pts);
   let cyc=0,tot=0,runs=null,nodes=[],stepsM=0,bridgeM=0,walkM=0,dangerM=0,dangerPts=[];
@@ -1946,17 +1967,18 @@ async function plan(){
   const seq=++planSeq;
   $('routes').innerHTML='<div class="group skel"><div class="loading">Buscando las mejores rutas…</div>'+'<div class="sk"><i></i><i></i><i></i></div>'.repeat(3)+'</div>';setSheet(1);flyPair(a,to);
   const cellsP=ensureCells(routeCells(a,to));   // ciclovías actuales de OSM, en paralelo con las rutas
-  const hb=habitFor(a,to),tf=hb?null:trackFrom(a,to);
+  const hb=habitFor(a,to),tf=hb?null:trackFrom(a,to),sl=hb||tf?null:salidaFor(a,to);
   const dst=arriveFor(to);   // tu entrada de siempre, si ya la conoce; si no, el estacionamiento
   planDst=dst;if(dst.park||dst.mine)parkMk.setLatLng([dst.lat,dst.lon]).addTo(map);else parkMk.remove();
   if(wantsPark(to)&&!parkKnown(to))findPark(to).then(v=>{if(v&&seq===planSeq&&!navOn&&to)plan()});
   const habit=hb?brouterTrack(a,dst,hb.via.map(([lat,lon])=>({lat,lon}))).then(r=>Object.assign(r,{label:'Tu ruta habitual',habit:true,measured:hb.secs||null})):tf?brouterTrack(a,dst,tf.via).then(r=>Object.assign(r,{label:tf.rev?'Por donde viniste':'Tu camino',habit:true})):Promise.reject();
   // las rutas se muestran apenas llegan (no se espera al servidor más lento ni a las ciclovías de OSM)
-  const reqs=[habit,brouter(a,dst,'max',0),brouter(a,dst,'safety',0),brouter(a,dst,'safety',1).then(r=>Object.assign(r,{label:'Segura alternativa'})),brouter(a,dst,'trekking',0),osrm(a,dst)];
+  const salida=sl?brouterTrack(a,dst,sl.via).then(r=>Object.assign(r,{label:'Tu salida de siempre',habit:true})):Promise.reject();
+  const reqs=[habit,salida,brouter(a,dst,'max',0),brouter(a,dst,'safety',0),brouter(a,dst,'safety',1).then(r=>Object.assign(r,{label:'Segura alternativa'})),brouter(a,dst,'trekking',0),osrm(a,dst)];
   const t0=Date.now();let list=[],pending=reqs.length,shown=false,timer=null;
   planPick=null;planMoved=false;
   const update=()=>{
-    if(seq!==planSeq)return;
+    if(seq!==planSeq||navOn)return;
     list.forEach(refineRoute);
     const uniq=[];for(const r of list)if(!uniq.some(u=>similar(u,r)))uniq.push(r);
     if(!uniq.length){if(!pending){$('routes').innerHTML='';showErr('No se pudo calcular la ruta. Revisa tu conexión.')}return}
@@ -1976,7 +1998,7 @@ async function plan(){
       cellsP.then(()=>{if(seq!==planSeq||navOn||!routes.length||routes.every(r=>r.osmOk))return;routes.forEach(refineRoute);renderRoutes();drawRoutes(false);renderCycBox()})}
   };
   // primera vista: con 2 rutas, o con lo que haya al segundo; luego se van sumando
-  const kick=()=>{if(seq!==planSeq)return;if(shown||!pending||list.length>=2||Date.now()-t0>1000){clearTimeout(timer);update()}else if(list.length&&!timer)timer=setTimeout(kick,1000-(Date.now()-t0))};
+  const kick=()=>{if(seq!==planSeq||navOn)return;if(shown||!pending||list.length>=2||Date.now()-t0>1000){clearTimeout(timer);update()}else if(list.length&&!timer)timer=setTimeout(kick,1000-(Date.now()-t0))};
   reqs.forEach(p=>p.then(v=>{list=list.concat(v)},()=>{}).finally(()=>{pending--;kick()}));
 }
 let planPick=null,planMoved=false,planMore=false;
@@ -2360,8 +2382,10 @@ function animateTo(ll,ms=1000){
   anim=requestAnimationFrame(step);
 }
 // la cámara se pone un poco por delante de ti (en tu rumbo si el mapa gira, al norte si no), así ves más camino por delante
-function followCam(ll,animate=true){
-  const z=map.getZoom();
+function followCam(ll,animate=true,zoom){
+  const z=zoom??map.getZoom();
+  // animar solo si es un movimiento corto (mismo zoom y cerca); si no, salta directo: animado se iba a cualquier lado
+  if(animate&&(Math.abs(map.getZoom()-z)>0.6||map.distance(map.getCenter(),ll)>map.getSize().y*156543*Math.cos(rad(ll[0]))/2**z))animate=false;
   if(rotActive){map.setView(ll,z,{animate,duration:animate?.6:0,noMoveStart:true});return}   // girando: el centro eres tú (el desplazamiento lo hace el CSS)
   const offPx=innerWidth>=900?0:innerHeight*0.18;
   const m=offPx*156543.03392*Math.cos(rad(ll[0]))/2**z,b=0;
@@ -2447,7 +2471,7 @@ let recT=null;
 function autoCenter(ms){clearTimeout(recT);recT=setTimeout(()=>{if((navOn||recOn)&&!follow&&!document.hidden){appLog('recentrado-solo');$('bRecenter').onclick()}},ms)}
 map.on('dragend zoomend moveend',()=>{if((navOn||recOn)&&!follow)autoCenter(8000)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(navOn||recOn)&&!follow)autoCenter(300)});
-$('bRecenter').onclick=()=>{follow=true;$('bRecenter').style.display='none';rotEnter();if(shown){map.setZoom(17.5);followCam(shown)}};
+$('bRecenter').onclick=()=>{follow=true;$('bRecenter').style.display='none';map.stop();rotEnter();if(shown)followCam(shown,true,17.5)};
 addEventListener('resize',()=>{if(rotActive){rotActive=false;$('map').classList.remove('rot');rotEnter()}});
 
 /* ---------- navegación ---------- */
@@ -2848,6 +2872,8 @@ async function reroute(){
   if(prio!=='fast')jobs.push(tm(brouter(a,dst,'max',0)));
   const tf=trackFrom(a,to);
   if(tf)jobs.push(tm(brouterTrack(a,dst,tf.via)).then(r=>Object.assign(r,{label:tf.rev?'Por donde viniste':'Tu camino',habit:true})));
+  const sl=tf?null:salidaFor(a,to);
+  if(sl)jobs.push(tm(brouterTrack(a,dst,sl.via)).then(r=>Object.assign(r,{label:'Por donde sueles ir',habit:true})));
   // seguir derecho: pasando por un punto 300 m más adelante en tu rumbo
   if(ign>=1&&hd!=null&&dist([a.lat,a.lon],[to.lat,to.lon])>700){
     const v={lat:a.lat+300*Math.cos(rad(hd))/110540,lon:a.lon+300*Math.sin(rad(hd))/(111320*Math.cos(rad(a.lat)))};
@@ -2999,7 +3025,7 @@ function navTick(){
   const remain=Math.max(0,route.len-n.along);lastNav={remain};
   if(onRoute){if(!pace||pace.r!==route){if(pace)paceK();pace={r:route,t:Date.now(),a:n.along,k:pace?pace.nk||1:1,w:pace?pace.nw||0:0}}pace.last=n.along;pace.tl=Date.now()}
   learnTick(n,raw);
-  if(trip&&trip.libre&&onRoute&&n.along>400){trip.libre=false;trip.ign=0;logEv('modo-libre',false);say('Ya estás en la ruta. Sigo con las indicaciones.')}
+  if(trip&&trip.libre&&onRoute&&n.along>150){trip.libre=false;trip.ign=0;logEv('modo-libre',false);say('Ya estás en la ruta. Sigo con las indicaciones.')}
   // zoom según velocidad
   const v=liveSpeed();if(follow&&!document.hidden){const z=v>20?17:v>12?17.5:18;if(Math.abs(map.getZoom()-z)>.2)map.setZoom(z,{animate:true})}
   updateBottom();
@@ -3753,7 +3779,7 @@ function pregAplicar(P,a,notif){
     say(si?'Gracias. Ya no te mando por aquí con el scooter.':'Gracias.',{force:true});
   }
 }
-window.siNo=siNo;window.__Q=Q;window.tkRate=tkRate;window.tkOf=tkOf;window.battLearnTk=battLearnTk;window.energy=energy;window.pregConfia=pregConfia;window.pregConfAdd=pregConfAdd;   // (para las pruebas)
+window.siNo=siNo;window.__Q=Q;window.salidaFor=salidaFor;window.__setTracks=t=>{tracks=t};window.tkRate=tkRate;window.tkOf=tkOf;window.battLearnTk=battLearnTk;window.energy=energy;window.pregConfia=pregConfia;window.pregConfAdd=pregConfAdd;   // (para las pruebas)
 function voiceSem(on){
   if(!me||!(me.acc<40)){reply('Aún no tengo buena señal de GPS.');return}
   for(const q in semMio){const [a,b]=q.split(',').map(Number);if(dist([a,b],[me.lat,me.lon])<25)delete semMio[q]}

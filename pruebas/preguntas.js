@@ -98,6 +98,21 @@ module.exports = ({ mockNet, ok, HOME, PTS, REPO }) => async browser => {
   ok('preguntas: «no preguntes más» las apaga hasta el próximo viaje', /no te pregunto más en este viaje/.test(await spoken()) && (await nPreg()) === n4, n4 + ' ' + (await nPreg()));
 
   await page.click('#bEnd').catch(() => {}); await wait(4);
+  // salida de siempre: de casa sales por las mismas calles aunque vayas a un lugar nuevo
+  const sal = await page.evaluate(() => {
+    const W = [-12.0900, -77.0860], via = [[-12.0900, -77.0835], [-12.0900, -77.0810], [-12.0900, -77.0785], [-12.0900, -77.0760], [-12.0900, -77.0735]];
+    window.__setTracks([{ f: W, t: [-12.0900, -77.0600], via, n: 4, last: 1 }]);
+    const r1 = salidaFor({ lat: W[0], lon: W[1] }, { lat: -12.0950, lon: -77.0550 });   // destino nuevo, hacia el mismo lado
+    const r2 = salidaFor({ lat: W[0], lon: W[1] }, { lat: -12.0900, lon: -77.1100 });   // destino al otro lado
+    window.__setTracks([{ f: W, t: [-12.0900, -77.0600], via, n: 1, last: 1 }]);
+    const r3 = salidaFor({ lat: W[0], lon: W[1] }, { lat: -12.0950, lon: -77.0550 });   // una sola vez: aún no es costumbre
+    const r4 = (window.__setTracks([{ f: W, t: [-12.0900, -77.0600], via, n: 4, last: 1 }]), salidaFor({ lat: -12.0900, lon: -77.0811 }, { lat: -12.0950, lon: -77.0550 }));   // ya en camino
+    window.__setTracks([]);
+    return { r1: r1 && r1.via.length, km1: r1 && +(Math.abs(r1.via[r1.via.length - 1].lon + 77.0860) * 108.8).toFixed(1), r2, r3, r4: r4 && r4.via.length };
+  });
+  ok('salida de siempre: la usa para un destino nuevo hacia el mismo lado (primer ~1 km)', sal.r1 >= 3 && sal.km1 <= 1.4, JSON.stringify(sal));
+  ok('salida de siempre: no si el destino queda al otro lado, ni si solo saliste así una vez', !sal.r2 && !sal.r3, JSON.stringify(sal));
+  ok('salida de siempre: también al recalcular a mitad de esa salida', sal.r4 >= 1, JSON.stringify(sal));
   ok('preguntas: sin errores de JavaScript', errors.length === 0, errors.join(' | '));
   await ctx.close();
 };
